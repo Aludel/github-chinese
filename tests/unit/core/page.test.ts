@@ -26,6 +26,9 @@ describe('detectPages', () => {
     ['https://github.com/vuejs/core/compare/a...b', ['common', 'repository', 'commits', 'pulls']],
     ['https://github.com/vuejs/core/Issues', ['common', 'repository', 'issues']],
     ['https://github.com/vuejs/core/unknown-tab', ['common', 'repository']],
+    ['https://github.com/microsoft/autogen/insights', ['common', 'repository', 'insights']],
+    ['https://github.com/crewAIInc/crewAI/insights?period=week', ['common', 'repository', 'insights']],
+    ['https://github.example.com/org/repo/insights', ['common', 'repository', 'insights']],
     ['https://github.com/vuejs/core/settings/rules', ['common', 'repository', 'repo-settings']],
     ['https://github.com/orgs/vuejs/people', ['common', 'organization']],
     ['https://github.com/orgs/vuejs/projects', ['common', 'organization', 'projects']],
@@ -202,6 +205,43 @@ describe('detectPages', () => {
 
   it('没有 search 字段时按路径判断', () => {
     expect(detectPages({ hostname: 'github.com', pathname: '/octocat' })).toEqual(['common', 'profile', 'organization'])
+  })
+
+  it.each([
+    [
+      'https://github.com/orgs/microsoft/projects/989/views/4?pane=issue&itemId=45353671&issue=microsoft%7Cautogen%7C737',
+      ['common', 'organization', 'projects', 'issues']
+    ],
+    ['https://github.com/users/octocat/projects/1?pane=issue&issue=org%7Crepo%7C1', ['common', 'profile', 'projects', 'issues']],
+    [
+      'https://github.com/orgs/microsoft/projects/989/insights?pane=issue&issue=microsoft%7Cautogen%7C737',
+      ['common', 'organization', 'projects', 'issues']
+    ],
+    ['https://github.example.com/org/repo/projects/3?pane=issue&issue=org%7Crepo%7C2', ['common', 'repository', 'projects', 'issues']],
+    ['https://github.com/orgs/microsoft/projects/989/views/4', ['common', 'organization', 'projects']],
+    ['https://github.com/orgs/microsoft/projects/989/views/4?pane=issue', ['common', 'organization', 'projects']],
+    [
+      'https://github.com/orgs/microsoft/projects/989/views/4?pane=issue&issue=microsoft%7Cautogen%7C0',
+      ['common', 'organization', 'projects']
+    ],
+    ['https://github.com/orgs/microsoft/projects/989/views/4?pane=issue&issue=not-an-issue', ['common', 'organization', 'projects']],
+    [
+      'https://github.com/orgs/microsoft/projects/989/views/4?pane=issue&issue=microsoft%7Cautogen%7C737%7Cextra',
+      ['common', 'organization', 'projects']
+    ],
+    [
+      'https://github.com/orgs/microsoft/projects/989/views/4?pane=project&issue=microsoft%7Cautogen%7C737',
+      ['common', 'organization', 'projects']
+    ],
+    ['https://github.com/orgs/microsoft/projects?pane=issue&issue=microsoft%7Cautogen%7C737', ['common', 'organization', 'projects']],
+    ['https://github.com/orgs/microsoft/projects/new?pane=issue&issue=microsoft%7Cautogen%7C737', ['common', 'organization', 'projects']],
+    [
+      'https://github.com/orgs/microsoft/projects/989/settings?pane=issue&issue=microsoft%7Cautogen%7C737',
+      ['common', 'organization', 'projects']
+    ],
+    ['https://github.com/orgs/microsoft/settings?pane=issue&issue=microsoft%7Cautogen%7C737', ['common', 'organization', 'org-settings']]
+  ])('项目侧栏范围：%s', (url, expected) => {
+    expect(pages(url)).toEqual(expected)
   })
 
   it('非法转义的路径段按原样小写', () => {

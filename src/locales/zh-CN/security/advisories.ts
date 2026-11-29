@@ -31,6 +31,9 @@ const SORT: Readonly<Record<string, string>> = {
   'Least recently updated': '最久未更新'
 }
 
+/** 自动补全显示说明；data-value 和加粗的筛选语法仍保持原文。 */
+const FILTER_SUGGESTION = '[role="option"][data-action*="repository-advisories-filter#"]'
+
 /** 「octocat, monalisa, and hubot」→「octocat、monalisa 和 hubot」 */
 function joinNames(names: string): string {
   return names
@@ -44,6 +47,16 @@ function joinNames(names: string): string {
  * 全局 GitHub Advisory Database（/advisories）。
  */
 export default {
+  attributeRules: [
+    [
+      `${FILTER_SUGGESTION}[data-value="severity:"]`,
+      'aria-label',
+      /^severity: critical, high, moderate, low$/,
+      'severity: 严重、高、中、低'
+    ],
+    [`${FILTER_SUGGESTION}[data-value="package:"]`, 'aria-label', /^package: filter by package name$/, 'package: 按软件包名称筛选'],
+    [`${FILTER_SUGGESTION}[data-value="sort:"]`, 'aria-label', /^sort: newest, oldest, severity$/, 'sort: 最新、最早、严重性']
+  ],
   static: {
     // 存储库安全公告列表
     'View known security vulnerabilities and report new vulnerabilities privately to maintainers.':
@@ -173,10 +186,107 @@ export default {
     Collaborators: '协作者',
     Other: '其他',
     'An unexpected error occurred. Please try again.': '发生意外错误。请重试。',
+    // 安全公告维护者界面；公告正文和描述模板仍属于用户内容。
+    'Give some credit!': '表达谢意！',
+    'You can now credit people to thank them for helping with this Security Advisory': '现在可以在此安全公告中向提供帮助的人致谢',
+    'Not now': '暂不',
+    'Comments can only be seen by collaborators and will remain private when the advisory is published.':
+      '评论仅协作者可见，公告发布后仍保持私密。',
+    'Required advisory information': '必需的公告信息',
+    'We need to know a few more details before we can publish this advisory.': '发布此公告前，还需要补充一些详细信息。',
+    'Required information missing': '缺少必需信息',
+    'Please edit the advisory and list affected version(s).': '请编辑公告并列出受影响的版本。',
+    'Please edit the advisory and add a severity.': '请编辑公告并添加严重性。',
+    'Suggested advisory information': '建议的公告信息',
+    'Provide additional information to help your users prioritize and remediate this advisory appropriately.':
+      '提供补充信息，帮助用户确定此公告的优先级并采取适当的修复措施。',
+    'Notify your users of safe update options.': '告知用户可安全更新的选项。',
+    'Once requested, GitHub will review this advisory in order to assign a CVE.': '申请后，GitHub 将审查此公告并分配 CVE。',
+    'We may contact you for more information.': '我们可能会联系你了解更多信息。',
+    'Learn more about repository security advisories.': '了解存储库安全公告。',
+    'Confidential. Only maintainers will see this comment.': '机密。仅维护者可见此评论。',
+    'Confidential.': '机密。',
+    'Only maintainers will see this comment.': '仅维护者可见此评论。',
+    '— Please edit the advisory and list affected version(s).': '— 请编辑公告并列出受影响的版本。',
+    '— Notify your users of safe update options.': '— 告知用户可安全更新的选项。',
+    'Add your confidential comment here...': '在此添加私密评论...',
+    'Add users or teams': '添加用户或团队',
+    'Only the following users and teams can see and collaborate on this advisory:': '只有以下用户和团队可查看此公告并参与协作：',
+    Publishers: '发布者',
+    'Only the following users and teams can publish this advisory:': '只有以下用户和团队可发布此公告：',
+    'Lock advisory': '锁定公告',
+    'Are you sure you want to lock this advisory?': '确定要锁定此公告吗？',
+    "Other users can't edit or update this advisory.": '其他用户无法编辑或更新此公告。',
+    'Other users can’t edit or update this advisory.': '其他用户无法编辑或更新此公告。',
+    'Repository administrators can still make changes.': '存储库管理员仍可进行更改。',
+    'You can always unlock this advisory again in the future.': '以后随时可以再次解锁此公告。',
+    'Optionally, choose a reason for locking this advisory.': '可选择锁定此公告的原因。',
+    'Unlock advisory': '解锁公告',
+    'Are you sure you want to unlock this advisory?': '确定要解锁此公告吗？',
+    'Everyone with access will be able to edit this advisory once more.': '所有具有访问权限的人都将能够再次编辑此公告。',
+    'You can always lock this advisory again in the future.': '以后随时可以再次锁定此公告。',
+    'Collaborate on a patch': '协作修复',
+    'Use the temporary private fork to collaborate on a patch for this advisory.': '使用临时专用复刻协作修复此公告涉及的漏洞。',
+    'the temporary private fork': '临时专用复刻',
+    'Clone and create a new branch': '克隆并新建分支',
+    'Make your changes, then push': '进行更改后推送',
+    'Delete temporary private fork': '删除临时专用复刻',
+    "Hang tight. We're creating the repository for you.": '请稍候。正在为你创建存储库。',
+    'Hang tight. We’re creating the repository for you.': '请稍候。正在为你创建存储库。',
+    'No changes': '无更改',
+    'No changes are waiting to be merged.': '没有等待合并的更改。',
+    'Send this advisory to GitHub for review.': '将此公告发送给 GitHub 审查。',
+    'This advisory will become public immediately.': '此公告将立即公开。',
+    'The advisory was updated.': '公告已更新。',
+    'Are you sure you want to publish this advisory? This action can only be undone by contacting support.':
+      '确定要发布此公告吗？此操作只能通过联系支持撤销。',
+    'The advisory was published!': '公告已发布！',
+    'This advisory has been published.': '此公告已发布。',
+    'You can still request a CVE for this advisory below.': '仍可在下方为此公告申请 CVE。',
+    'Are you sure you want to request a CVE?': '确定要申请 CVE 吗？',
+    'Requesting...': '申请中...',
+    'A CVE has been requested for this advisory.': '已为此公告申请 CVE。',
+    'No user/team found': '未找到用户/团队',
+    'Atom feed': 'Atom 订阅源',
     // 生态系统筛选项、公告表单的生态系统选项（与 npm、pip 等并列）；产品名按用户规定译出
     'GitHub Actions': 'GitHub 操作'
   },
+  contextual: [
+    [
+      `${FILTER_SUGGESTION} .autocomplete-text-qualifier`,
+      {
+        'critical, high, moderate, low': '严重、高、中、低',
+        'filter by package name': '按软件包名称筛选',
+        'newest, oldest, severity': '最新、最早、严重性'
+      }
+    ],
+    [
+      'dialog#advisory-lock-conversation select#lock-reason[name="reason"] option',
+      { 'Choose a reason': '选择原因', 'Under-review': '审查中', Spam: '垃圾信息', Invalid: '无效', Final: '已定稿' }
+    ],
+    [
+      'dialog#advisory-lock-conversation strong',
+      { "can't edit or update": '无法编辑或更新', 'can’t edit or update': '无法编辑或更新', 'can still make changes': '仍可进行更改' }
+    ],
+    ['dialog#advisory-unlock-conversation strong', { Everyone: '所有人', 'Everyone with access': '所有具有访问权限的人' }],
+    [
+      '.TimelineItem:has(.octicon-lock) > .TimelineItem-body > strong',
+      { 'under-review': '审查中', spam: '垃圾信息', invalid: '无效', final: '已定稿' }
+    ],
+    [
+      '.TimelineItem-body',
+      {
+        'Unlocked this advisory': '解锁了此公告',
+        'created the temporary private fork': '创建了临时专用复刻',
+        'closed this': '关闭了此公告',
+        'published this': '发布了此公告',
+        'requested a CVE': '申请了 CVE',
+        'Locked and limited editing to repository admins': '锁定了此公告并限制仅存储库管理员可编辑'
+      }
+    ]
+  ],
   regexp: [
+    [/^· ([0-9][0-9,]*) comments?$/, '· $1 条评论'],
     // 公告列表状态切换：3 Published
     [/^([\d,]+) (Draft|Triage|Published|Closed)$/, (_, count, state) => `${count} 个${ADVISORY_STATE[state]}`],
     [
@@ -204,6 +314,19 @@ export default {
   ],
   // 被元素拆开的公告条目整句；槽位顺序不变，未命中时按片段翻译（published、by、was published for、published to）
   inline: [
+    // 维护者锁定对话框中的强调文字不能因汉化而丢失。
+    ['Other users {} this advisory.', '其他用户{}此公告。'],
+    ['Repository administrators {}.', '存储库管理员{}。'],
+    ['{} with access will be able to edit this advisory once more.', '{}只要有访问权限就能再次编辑此公告。'],
+    ['{} will be able to edit this advisory once more.', '{}都将能够再次编辑此公告。'],
+    ['Once published, this advisory will be visible at {}.', '发布后，可在 {} 查看此公告。'],
+    ['Use a temporary private fork of {} to collaborate on a fix.', '使用 {} 的临时专用复刻协作修复。'],
+    ['Use {} to collaborate on a patch for this advisory.', '使用{}协作修复此公告涉及的漏洞。'],
+    [
+      'GitHub reviews published security advisories. Upon review, we may use this advisory to send Dependabot alerts to affected repositories and redistribute the advisory through our {} and {}.',
+      'GitHub 会审查已发布的安全公告。审查后，我们可能会使用此公告向受影响的存储库发送 Dependabot 警报，并通过我们的 {} 和 {} 重新分发公告。'
+    ],
+    ['Locked as {} and limited editing to repository admins {}', '以{}为由锁定了此公告并限制仅存储库管理员可编辑 {}'],
     // 存储库安全公告详情页头：<a>用户</a> published <span>GHSA-…</span> <relative-time>
     ['{} published {} {}', '{} 发布了 {} 于 {}'],
     // 存储库安全公告列表、安全概述页：GHSA-… <span class="opened-by">published <relative-time> by <a>用户</a></span>

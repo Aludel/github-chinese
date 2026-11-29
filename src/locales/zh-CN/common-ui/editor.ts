@@ -109,6 +109,7 @@ export default {
     'Add your answer here...': '在此添加答案...',
     'Use Markdown to format your comment': '使用 Markdown 设置评论格式',
     'Comment can not be empty': '评论不能为空',
+    'Field can not be empty': '字段不能为空',
     'Update comment': '更新评论',
     'Generating text': '正在生成文本',
     'Write a comment': '编写评论',

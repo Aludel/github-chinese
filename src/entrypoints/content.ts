@@ -7,6 +7,7 @@ import { createChineseReadme } from '../core/chinese-readme'
 import { createCloneUrlRewriter } from '../core/clone-url'
 import { createController } from '../core/controller'
 import { createDownloadClickHandler } from '../core/download-click'
+import { createEditorConfirmLocaleSource } from '../core/editor-confirm'
 import { createFolderDownload } from '../core/folder-download'
 import { createFreshness } from '../core/freshness'
 import { createImageAccelerator } from '../core/image-accelerate'
@@ -15,6 +16,7 @@ import type { ViewerLabel } from '../core/image-viewer'
 import { createInstanceMark } from '../core/instance-mark'
 import { createLayoutFix } from '../core/layout-fix'
 import { createNewTabClickHandler } from '../core/new-tab'
+import { createNetworkGraphLocaleSource } from '../core/network-graph'
 import { createReleaseDownloads } from '../core/release-downloads'
 import { createSearchPurifier } from '../core/search-purify'
 import { TURBO_RESET_EVENT, TURBO_REVISIT_EVENT, TURBO_TRANSLATING_EVENT } from '../core/turbo-bridge'
@@ -241,6 +243,18 @@ export default defineContentScript({
     const mark = createInstanceMark(document)
     // 译文的排版修正（见 core/layout-fix）：随翻译启停
     const layoutFix = createLayoutFix(document)
+    // canvas 在主世界绘制；语言与启停仍以本实例、实际加载的语言包为准。
+    // 回调在首次 controller 创建完后才由主世界询问。
+    let canvasActive = false
+    const networkGraph = createNetworkGraphLocaleSource(window, () =>
+      canvasActive && loadedLocale ? { locale: loadedLocale, translateTime: current.translateTime } : undefined
+    )
+    // 原生确认在导航阻止阶段同步调用，此时 locationchange 可能还未触发，直接检查当前设置和路径。
+    const editorConfirm = createEditorConfirmLocaleSource(window, () =>
+      !ctx.isInvalid && isTranslationOn(current) && !isPathExcluded(window.location.pathname, current.excludedPaths)
+        ? loadedLocale
+        : undefined
+    )
     // 不翻译时启动也创建（用空语言包）：状态查询、后台探测、桥接询问都靠它应答
     const controller = createController({
       bundle: bundle ?? EMPTY_BUNDLE,
@@ -249,8 +263,10 @@ export default defineContentScript({
       customEntries,
       isPathExcluded,
       onActiveChange: active => {
+        canvasActive = active
         mark.update(active)
         layoutFix.update(active)
+        networkGraph.refresh()
       },
       // 交给主世界的 turbo-bridge 处理 Turbo 缓存克隆体；有已失效实例的标记时强制重新访问。
       // 失效时只做普通重置：新实例此时可能已写入标记
@@ -279,6 +295,7 @@ export default defineContentScript({
       const first = loadedLocale === undefined
       loadedLocale = target
       controller.updateLocale(next, TIME_LANGS[target])
+      networkGraph.refresh()
       // 第一次换上语言包：按加载完成时的最新设置开启
       if (first) controller.updateSettings(current)
     }
@@ -358,7 +375,8 @@ export default defineContentScript({
       active: () => current.enabled && current.autoLoad,
       scopes: () => current.autoLoadScopes,
       fetchPage,
-      pageLabel: page => message('pageNumber', { page })
+      pageLabel: page => message('pageNumber', { page }),
+      preparePageItems: nodes => controller.translator.prepareDetachedTimes(nodes)
     })
     // 图片预览：单击正文里的图片在页面内预览（见 core/image-preview）
     const preview = createImagePreview(document, {
@@ -372,6 +390,7 @@ export default defineContentScript({
       current = next
       if (builtinChanged) blockList = compileRules()
       controller.updateSettings(effective(next))
+      networkGraph.refresh()
       requestLocale()
       // 加速源可能增删：探测结果重新取
       sourceHealth.clear()
@@ -504,6 +523,8 @@ export default defineContentScript({
     // 先还原页面：扩展更新后旧上下文里调用扩展 API 可能抛错，不能因此跳过还原
     ctx.onInvalidated(() => {
       controller.dispose()
+      networkGraph.stop()
+      editorConfirm.stop()
       mark.disconnect()
       cloneUrls.stop()
       accelerateOptions.stop()

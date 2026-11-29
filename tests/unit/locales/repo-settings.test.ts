@@ -1128,6 +1128,25 @@ const REGEXP_CASES: Readonly<Record<PartName, readonly RegExpCase[]>> = {
         ]
       ],
       misses: ['This will permanently delete the rule and potentially reopen associated alerts.']
+    },
+    {
+      hits: [
+        ['1 trusted reporter (0 selected)', '1 个受信任的报告者（已选择 0 个）'],
+        ['2 trusted reporters (1 selected)', '2 个受信任的报告者（已选择 1 个）'],
+        ['0 trusted reporters', '0 个受信任的报告者']
+      ],
+      misses: ['trusted reporters', '2 trusted reporters selected']
+    },
+    {
+      hits: [['Remove octo-user from trusted reporters', '将 octo-user 从受信任的报告者中移除']],
+      misses: ['Remove from trusted reporters', 'Remove octo-user from trusted reporters now']
+    },
+    {
+      hits: [
+        ['Added less than a minute ago', '添加于不到 1分钟前'],
+        ['Added 3 hours ago', '添加于 3小时前']
+      ],
+      misses: ['Added sometime', 'Added a trusted reporter']
     }
   ],
   secrets: [

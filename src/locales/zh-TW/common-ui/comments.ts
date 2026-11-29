@@ -110,6 +110,13 @@ export function formatPeople(list: string): string {
 }
 
 export default {
+  contextual: [
+    // 表情回應工具列中的提示；技術名稱 React 在內文和其他提示中保持原文。
+    [
+      '[role="toolbar"] > button[aria-haspopup="true"]:has(svg.octicon-smiley) + span[data-component="Tooltip"][role="tooltip"]',
+      { React: '新增表情回應' }
+    ]
+  ],
   static: {
     // 评论头部
     commented: '留言於',

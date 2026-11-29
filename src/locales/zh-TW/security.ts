@@ -9,6 +9,7 @@ import cvssCalculator from './security/cvss-calculator'
 import dependabot from './security/dependabot'
 import overview from './security/overview'
 import secretScanning from './security/secret-scanning'
+import weaknesses from './security/weaknesses'
 
 /** 页面类型 security：存储库「安全性和品質」分页（/owner/repo/security/*）与全局 GitHub 公告資料庫（/advisories）。 */
 export default mergeDictionaries(
@@ -20,5 +21,6 @@ export default mergeDictionaries(
   cvssCalculator,
   dependabot,
   codeScanning,
-  secretScanning
+  secretScanning,
+  weaknesses
 ) satisfies PageDictionary

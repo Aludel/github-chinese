@@ -242,6 +242,22 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   {
     hits: [
+      ['7 workflow approvals pending', '7 个工作流等待批准'],
+      ['7 workflow approvals pending, 18 required pending', '7 个工作流等待批准、18 个必需检查挂起'],
+      ['7 workflow approvals pending, 18 required pending. Collapse checks', '7 个工作流等待批准、18 个必需检查挂起。折叠检查'],
+      ['18 required checks pending, 7 workflow approvals pending', '18 个必需检查挂起、7 个工作流等待批准'],
+      ['18 required checks pending. Expand checks', '18 个必需检查挂起。展开检查'],
+      ['1 workflow approval pending', '1 个工作流等待批准'],
+      ['18 required pending', '18 个必需检查挂起'],
+      ['1 approval requirement outstanding', '1 个批准要求未满足'],
+      ['1 approval requirement outstanding. Expand approvals', '1 个批准要求未满足。展开批准'],
+      ['3 approval requirements outstanding', '3 个批准要求未满足'],
+      ['1 still required', '仍需 1 个']
+    ],
+    misses: ['many required pending', '18 required complete', '7 workflow approvals completed']
+  },
+  {
+    hits: [
       ['Ready to merge when you are. Click to view details in the merge panel.', '随时可以合并。单击可在合并面板中查看详细信息。'],
       [
         '2 checks are failing and need attention. Click to view details in the merge panel.',
@@ -1152,6 +1168,23 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
 
   // overview：迷你合并状态
+  {
+    hits: [
+      ['last updated 3 threads', '最近更新了 3 个线程'],
+      ['last updated 1 thread', '最近更新了 1 个线程']
+    ],
+    misses: ['last updated many threads', 'last updated 3 comments']
+  },
+  {
+    hits: [
+      ['3 unresolved', '3 条未解决的评论'],
+      ['3 unresolved. Expand comments', '3 条未解决的评论。展开评论'],
+      ['3 unresolved comments', '3 条未解决的评论'],
+      ['1 unresolved comment', '1 条未解决的评论'],
+      ['1 unresolved. Collapse comments', '1 条未解决的评论。折叠评论']
+    ],
+    misses: ['many unresolved', '3 unresolved alerts', '3 unresolved. Expand checks']
+  },
   { hits: [['2 of 3 approvals', '2/3 个批准']], misses: ['2 of 3 approvals pending'] },
   {
     hits: [['1 of 2 required approvals received', '已获得 1/2 个必需的批准']],

@@ -7,6 +7,7 @@ import { INSTANCE_MARK_PREFIX } from '../../../src/core/instance-mark'
 import { FRESHNESS_ATTRIBUTE } from '../../../src/core/freshness'
 import type { FreshnessRanges } from '../../../src/shared/freshness'
 import { LAYOUT_FIX_STYLE_ID } from '../../../src/core/layout-fix'
+import { installEditorConfirmBridge } from '../../../src/core/editor-confirm'
 import {
   installTurboBridge,
   TURBO_RESET_EVENT,
@@ -2140,6 +2141,100 @@ describe('搜索净化', () => {
   })
 })
 
+describe('文件编辑器原生确认的实时设置', () => {
+  const message = 'You have unsaved changes. Do you want to discard them?'
+  const cn = '有未保存的更改。是否放弃？'
+  const tw = '有未儲存的變更。要捨棄嗎？'
+
+  async function start(patch: Partial<typeof state.settings> = {}) {
+    state.settings = { ...state.settings, language: 'zh-CN', ...patch }
+    history.replaceState(null, '', '/octo-org/hello-world/new/main?filename=.github/workflows/codeql.yml')
+    const descriptor = Object.getOwnPropertyDescriptor(window, 'confirm')
+    const native = vi.fn((_message?: string) => false)
+    Object.defineProperty(window, 'confirm', { configurable: true, writable: true, value: native })
+    const uninstall = installEditorConfirmBridge(window)
+    cleanups.push(() => {
+      uninstall()
+      if (descriptor) Object.defineProperty(window, 'confirm', descriptor)
+      else Reflect.deleteProperty(window, 'confirm')
+    })
+    const definition = await load()
+    context = createContext()
+    await definition.main(context as never)
+    await flushTasks()
+    return () => {
+      window.confirm(message)
+      return native.mock.lastCall?.[0]
+    }
+  }
+
+  it('总开关和汉化开关立即生效，再启用可继续翻译', async () => {
+    const ask = await start()
+    expect(ask()).toBe(cn)
+    state.settingsListener!({ ...state.settings, enabled: false })
+    expect(ask()).toBe(message)
+    state.settingsListener!({ ...state.settings, translation: false })
+    expect(ask()).toBe(message)
+    state.settingsListener!({ ...state.settings })
+    expect(ask()).toBe(cn)
+  })
+
+  it('同步读取当前路径的排除设置，不依赖导航事件先触发', async () => {
+    const ask = await start({ excludedPaths: ['/excluded'] })
+    expect(ask()).toBe(cn)
+    history.replaceState(null, '', '/excluded/hello-world/edit/main/README.md')
+    expect(ask()).toBe(message)
+    history.replaceState(null, '', '/octo-org/hello-world/edit/main/README.md')
+    expect(ask()).toBe(cn)
+    state.settingsListener!({ ...state.settings, excludedPaths: ['/octo-org'] })
+    expect(ask()).toBe(message)
+  })
+
+  it('语言包加载完成才切换简繁；加载失败继续沿用已加载语言', async () => {
+    const ask = await start()
+    let release: (bundle: LocaleBundle) => void = () => undefined
+    locales.load.mockImplementationOnce(
+      () =>
+        new Promise(done => {
+          release = done
+        })
+    )
+    state.settingsListener!({ ...state.settings, language: 'zh-TW' })
+    expect(ask()).toBe(cn)
+    release(TW_BUNDLE)
+    await flushTasks()
+    expect(ask()).toBe(tw)
+    locales.load.mockRejectedValueOnce(new Error('unavailable'))
+    state.settingsListener!({ ...state.settings, language: 'zh-CN' })
+    await flushTasks()
+    expect(ask()).toBe(tw)
+  })
+
+  it('关闭时启动不应答，开启后等待首次语言包加载', async () => {
+    const ask = await start({ enabled: false })
+    expect(ask()).toBe(message)
+    let release: (bundle: LocaleBundle) => void = () => undefined
+    locales.load.mockImplementationOnce(
+      () =>
+        new Promise(done => {
+          release = done
+        })
+    )
+    state.settingsListener!({ ...state.settings, enabled: true })
+    expect(ask()).toBe(message)
+    release(TEST_BUNDLE)
+    await flushTasks()
+    expect(ask()).toBe(cn)
+  })
+
+  it('扩展上下文失效后撤掉应答，主世界确认包装保持原生消息', async () => {
+    const ask = await start()
+    expect(ask()).toBe(cn)
+    context!.invalidate()
+    expect(ask()).toBe(message)
+  })
+})
+
 describe('turbo-bridge 入口', () => {
   async function loadBridge(): Promise<ContentScriptDefinition> {
     return (await import('../../../src/entrypoints/turbo-bridge.content')).default
@@ -2163,6 +2258,8 @@ describe('turbo-bridge 入口', () => {
     } finally {
       const registry = window as unknown as Record<symbol, { uninstall(): void } | undefined>
       registry[Symbol.for('github-chinese.turbo-bridge')]?.uninstall()
+      registry[Symbol.for('github-chinese.network-graph')]?.uninstall()
+      registry[Symbol.for('github-chinese.editor-confirm')]?.uninstall()
       Reflect.deleteProperty(window, 'Turbo')
     }
   })

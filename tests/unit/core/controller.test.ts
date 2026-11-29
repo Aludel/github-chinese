@@ -243,6 +243,276 @@ describe('createController', () => {
   })
 })
 
+describe('软导航渲染时机', () => {
+  const CODE = '/vuejs/core'
+  const PULLS = '/vuejs/core/pulls'
+  const NAVIGATION_BUNDLE: LocaleBundle = [
+    ['common', { static: { Issues: '议题', Search: '搜索' } }],
+    ['code', { scoped: { 'Go to file': '转到文件', Open: '代码打开' } }],
+    [
+      'pulls',
+      {
+        scoped: { 'New pull request': '新建拉取请求', Open: '拉取开启', 'Open issues': '未解决议题' },
+        ignore: ['.pull-only-ignore', '.pull-structural:has(i)']
+      }
+    ]
+  ]
+  const COMPLETE_EVENTS = [
+    'turbo:load',
+    'turbo:render',
+    'turbo:frame-load',
+    'turbo:frame-render',
+    'turbo:restored',
+    'soft-nav:end',
+    'soft-nav:success',
+    'pjax:end'
+  ] as const
+  const FAILED_EVENTS = ['soft-nav:error', 'turbo:fetch-request-error', 'turbo:fetch-error', 'turbo:frame-missing', 'pjax:error'] as const
+
+  function createCode(html: string, settings: Partial<Settings> = {}): Controller {
+    history.replaceState(null, '', CODE)
+    return create(html, settings, {}, NAVIGATION_BUNDLE)
+  }
+
+  it.each(['turbo:visit', 'soft-nav:start', 'pjax:send'])('%s开始导航后，地址先变化不会把仍可见的旧页还原成英文', async startEvent => {
+    const c = createCode('<section><p id="old">Go to file</p><i id="persistent">Open</i></section><main></main>')
+    const old = $('#old')
+    expect(old.textContent).toBe('转到文件')
+    document.dispatchEvent(new Event(startEvent))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    expect(c.translator.pages).toContain('pulls')
+    expect(old.textContent).toBe('转到文件')
+    expect($('#persistent').textContent).toBe('代码打开')
+
+    // 导航还在等资源时的无关 loading 变动，不能触发旧屏范围还原。
+    $('section').append(document.createElement('progress'))
+    await settle()
+    expect(old.textContent).toBe('转到文件')
+    expect($('#persistent').textContent).toBe('代码打开')
+
+    document.dispatchEvent(new Event('turbo:frame-render'))
+    expect($('#old')).toBe(old)
+    expect(old.textContent).toBe('Go to file')
+    expect($('#persistent').textContent).toBe('拉取开启')
+  })
+
+  it('等待渲染时新插入的目标页节点按目标范围翻译，保留旧屏至完成', () => {
+    const c = createCode('<p id="old">Go to file</p><main></main>')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    $('main').innerHTML = '<p>New pull request</p><b>Open</b>'
+    c.translator.flush()
+    expect($('main p').textContent).toBe('新建拉取请求')
+    expect($('main b').textContent).toBe('拉取开启')
+    expect($('#old').textContent).toBe('转到文件')
+  })
+
+  it('等待渲染时旧按钮追加spinner触发相邻文字重扫，仍保持旧屏中文', async () => {
+    const c = createCode('<button id="old">Go to file</button><main></main>')
+    const button = $('#old')
+    const text = button.firstChild as Text
+    expect(text.data).toBe('转到文件')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    const spinner = document.createElement('i')
+    spinner.setAttribute('aria-hidden', 'true')
+    button.append(spinner)
+    await settle()
+    expect(button.firstChild).toBe(text)
+    expect(button.lastChild).toBe(spinner)
+    expect(text.data).toBe('转到文件')
+    document.dispatchEvent(new Event('turbo:frame-render'))
+    expect(text.data).toBe('Go to file')
+  })
+
+  it('导航等待期间页面改写同一文本节点时，仍立即翻译目标页的新内容', () => {
+    const c = createCode('<button>Go to file</button>')
+    const text = $('button').firstChild as Text
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    text.data = 'New pull request'
+    c.translator.flush()
+    expect($('button').firstChild).toBe(text)
+    expect(text.data).toBe('新建拉取请求')
+  })
+
+  it.each(['新插入', '改写旧节点'])('等待期间%s的目标文字后续被分步拼接时，仍立即重算整句', mode => {
+    const c = createCode('<p id="old">Go to file</p><button id="reused">Go to file</button><main></main>')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    const target = mode === '新插入' ? document.createElement('p') : $('#reused')
+    if (mode === '新插入') {
+      target.textContent = 'Open'
+      $('main').append(target)
+    } else {
+      ;(target.firstChild as Text).data = 'Open'
+    }
+    c.translator.flush()
+    expect(target.textContent).toBe('拉取开启')
+    target.append(document.createTextNode(' issues'))
+    c.translator.flush()
+    expect(target.textContent).toBe('未解决议题')
+    expect($('#old').textContent).toBe('转到文件')
+  })
+
+  it('等待期间新目标节点随后命中结构忽略规则时，立即恢复该节点原文', async () => {
+    const c = createCode('<p id="old">Go to file</p><main></main>')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    $('main').innerHTML = '<p class="pull-structural">Issues</p>'
+    c.translator.flush()
+    expect($('main p').textContent).toBe('议题')
+    $('main p').append(document.createElement('i'))
+    await settle()
+    expect($('main p').textContent).toBe('Issues')
+    expect($('#old').textContent).toBe('转到文件')
+  })
+
+  it('等待期间显式修改双语设置或语言时，立即按新设置重译', () => {
+    const c = createCode('<p>Search</p>', { bilingual: true })
+    expect($('p').textContent).toBe('Search 搜索')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    c.updateSettings({ ...SETTINGS, bilingual: false })
+    expect($('p').textContent).toBe('搜索')
+    c.updateLocale([['common', { static: { Search: '搜尋' } }]], 'zh-TW')
+    expect($('p').textContent).toBe('搜尋')
+    document.dispatchEvent(new Event('soft-nav:success'))
+    expect($('p').textContent).toBe('搜尋')
+    c.updateSettings({ ...SETTINGS, translation: false })
+    expect($('p').textContent).toBe('Search')
+  })
+
+  it('等待期间旧屏新命中目标页忽略规则时，属性变化和 spinner 都不会提前还原', async () => {
+    const c = createCode('<p class="pull-only-ignore" title="Issues">Issues</p><section class="pull-structural">Issues</section>')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    $('.pull-only-ignore').setAttribute('aria-label', 'Search')
+    $('.pull-structural').append(document.createElement('i'))
+    await settle()
+    expect($('.pull-only-ignore').textContent).toBe('议题')
+    expect($('.pull-only-ignore').getAttribute('title')).toBe('议题')
+    expect($('.pull-structural').textContent).toBe('议题')
+    document.dispatchEvent(new Event('soft-nav:success'))
+    expect($('.pull-only-ignore').textContent).toBe('Issues')
+    expect($('.pull-only-ignore').getAttribute('title')).toBe('Issues')
+    expect($('.pull-only-ignore').getAttribute('aria-label')).toBe('Search')
+    expect($('.pull-structural').textContent).toBe('Issues')
+  })
+
+  it.each(['turbo:frame-render', 'turbo:frame-load', 'turbo:frame-missing', 'turbo:fetch-request-error', 'turbo:fetch-error'])(
+    '无关后台 frame 的%s不会提前结束页面导航',
+    type => {
+      const c = createCode('<p>Go to file</p><turbo-frame id="notifications"></turbo-frame>')
+      document.dispatchEvent(new Event('soft-nav:start'))
+      history.pushState(null, '', PULLS)
+      c.checkLocation()
+      $('turbo-frame').dispatchEvent(new Event(type, { bubbles: true }))
+      expect($('p').textContent).toBe('转到文件')
+      document.dispatchEvent(new Event('soft-nav:success'))
+      expect($('p').textContent).toBe('Go to file')
+    }
+  )
+
+  it('只有 popstate 和 DOM 更新的路由不会永久挂起旧范围', async () => {
+    const c = createCode('<p id="persistent">Open</p><main></main>')
+    history.pushState(null, '', PULLS)
+    window.dispatchEvent(new Event('popstate'))
+    $('main').innerHTML = '<p>New pull request</p>'
+    await settle()
+    expect($('#persistent').textContent).toBe('拉取开启')
+    expect($('main p').textContent).toBe('新建拉取请求')
+    history.pushState(null, '', CODE)
+    c.checkLocation()
+    expect($('#persistent').textContent).toBe('代码打开')
+  })
+
+  it('渲染完成时同步按最终范围重译持久节点并还原新命中的忽略区域', () => {
+    const c = createCode('<p id="persistent">Open</p><p class="pull-only-ignore">Issues</p><main></main>')
+    const persistent = $('#persistent')
+    const ignored = $('.pull-only-ignore')
+    expect(persistent.textContent).toBe('代码打开')
+    expect(ignored.textContent).toBe('议题')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    expect(persistent.textContent).toBe('代码打开')
+    expect(ignored.textContent).toBe('议题')
+    $('main').innerHTML = '<p>New pull request</p>'
+    document.dispatchEvent(new Event('soft-nav:success'))
+    expect($('#persistent')).toBe(persistent)
+    expect(persistent.textContent).toBe('拉取开启')
+    expect(ignored.textContent).toBe('Issues')
+    expect($('main p').textContent).toBe('新建拉取请求')
+  })
+
+  it.each(COMPLETE_EVENTS)('%s在地址未变化时也立即翻译待处理DOM，不等待MutationObserver', completeEvent => {
+    createCode('<main></main>')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    $('main').innerHTML = '<p>Search</p><b>Go to file</b>'
+    document.dispatchEvent(new Event(completeEvent))
+    expect($('main p').textContent).toBe('搜索')
+    expect($('main b').textContent).toBe('转到文件')
+  })
+
+  it.each(FAILED_EVENTS)('%s结束失败导航后，后续地址变化不继续延后', failureEvent => {
+    const c = createCode('<p id="old">Go to file</p><p id="persistent">Open</p>')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    expect($('#old').textContent).toBe('转到文件')
+    document.dispatchEvent(new Event(failureEvent))
+    expect($('#old').textContent).toBe('Go to file')
+    expect($('#persistent').textContent).toBe('拉取开启')
+    history.pushState(null, '', CODE)
+    c.checkLocation()
+    expect($('#old').textContent).toBe('转到文件')
+    expect($('#persistent').textContent).toBe('代码打开')
+  })
+
+  it.each(['enabled', 'translation'] as const)('导航期间关闭%s立即还原，重新开启后不保留导航状态', setting => {
+    const c = createCode('<p id="old">Go to file</p><p id="persistent">Open</p>')
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    c.updateSettings({ ...SETTINGS, [setting]: false })
+    expect(c.translator.active).toBe(false)
+    expect($('#old').textContent).toBe('Go to file')
+    expect($('#persistent').textContent).toBe('Open')
+    history.pushState(null, '', CODE)
+    c.updateSettings({ ...SETTINGS })
+    expect($('#old').textContent).toBe('转到文件')
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    expect($('#old').textContent).toBe('Go to file')
+    expect($('#persistent').textContent).toBe('拉取开启')
+  })
+
+  it('导航进入排除路径时立即停止还原，离开后不沿用导航状态', () => {
+    const c = createCode('<p>Go to file</p>', { excludedPaths: [PULLS] })
+    document.dispatchEvent(new Event('soft-nav:start'))
+    history.pushState(null, '', PULLS)
+    c.checkLocation()
+    expect(c.translator.active).toBe(false)
+    expect($('p').textContent).toBe('Go to file')
+    history.pushState(null, '', CODE)
+    c.checkLocation()
+    expect(c.translator.active).toBe(true)
+    expect($('p').textContent).toBe('转到文件')
+    history.pushState(null, '', '/vuejs/core/issues')
+    c.checkLocation()
+    expect($('p').textContent).toBe('Go to file')
+  })
+})
+
 describe('updateLocale', () => {
   const TW_BUNDLE: LocaleBundle = [['common', { static: { Issues: '議題' } }]]
 

@@ -38,7 +38,9 @@ export const SKIP_TAG_RELEASE_SELECTORS: readonly string[] = [
   'svg.js-activity-overview-graph',
   // Highcharts 图表（洞察页、规则集仪表板等）：图例、坐标轴标题、提示框（foreignObject 内的 HTML）、
   // 数据点与数据系列的无障碍名称都是界面文字；重绘时引擎按插入的文本重译
-  'svg.highcharts-root'
+  'svg.highcharts-root',
+  // 社区贡献图使用独立 SVG；只放行 GitHub 固定图表容器，用户 SVG 仍跳过
+  '#community-insights-contributions svg.viz'
 ]
 
 /** 通用退出标记：其内不翻译，重新进入区域也不越过 */
@@ -382,7 +384,26 @@ export const PLACEHOLDER_LIST_SELECTOR = [
 ].join(', ')
 
 /** 占位段落所在的区域根：经典评论框（.js-previewable-comment-form）的预览区 .comment-body.markdown-body.js-preview-body */
-export const CLASSIC_PREVIEW_SELECTOR = '.js-preview-body'
+export const ADVISORY_DESCRIPTION_HINT_SELECTOR =
+  'form#new_repository_advisory :is(#description-summary, #description-details, #description-proof_of_concept, #description-impact).markdown-body.note'
+
+/** 这些段落由 GitHub 表单生成，不是公告作者填写的 Markdown。 */
+export const ADVISORY_DESCRIPTION_HINTS: Readonly<Record<string, string>> = {
+  'description-summary': 'A short summary of the problem. Make the impact and severity as clear as possible.',
+  'description-details':
+    'Give all details on the vulnerability. Pointing to the incriminated source code is very helpful for the maintainer.',
+  'description-proof_of_concept': 'Complete instructions, including specific configuration details, to reproduce the vulnerability.',
+  'description-impact': 'What kind of vulnerability is it? Who is impacted?'
+}
+
+export const CLASSIC_PREVIEW_SELECTOR = '.js-preview-body, ' + ADVISORY_DESCRIPTION_HINT_SELECTOR
+
+/** CodeMirror 的只读占位小部件；绝不放行 cm-content 中的文件内容。 */
+export const EDITOR_CONTENT_SELECTOR =
+  '.cm-editor[data-testid="codemirror-editor"] > .cm-scroller > .cm-content[contenteditable="true"][role="textbox"]'
+export const EDITOR_PLACEHOLDER_SELECTOR =
+  EDITOR_CONTENT_SELECTOR + ' > .cm-line > span.cm-placeholder[contenteditable="false"][aria-hidden="true"]'
+export const EDITOR_PLACEHOLDER_TEXT = 'Enter file contents here'
 
 /**
  * 表单空字段：议题表单、讨论表单提交时，GitHub 在正文里给未填的字段写入 _No response_，渲染为字段标题（h3）之后、
@@ -396,6 +417,36 @@ export const FORM_BODY_SELECTOR = '.markdown-body'
 
 /** 重新进入区域的容器类：REENTRY_SELECTORS 的目标都是它的直接子元素，引擎先按类名找容器 */
 export const REENTRY_CONTAINER_CLASS = 'js-suggested-changes-blob'
+
+/** 代码扫描将诊断界面插入代码表格；只重入警报说明，代码行仍整块跳过 */
+export const SCANNING_REENTRY_CLASS = 'code-scanning-alert-warning-message'
+export const SCANNING_TIMELINE_SELECTOR = '.code-scanning-timeline'
+export const SCANNING_REENTRY_SELECTOR = `${SCANNING_TIMELINE_SELECTOR}, .js-file-line-container aside:is(.${SCANNING_REENTRY_CLASS}, :has(> .cs-message.code-scanning-font-size-inherit))`
+
+/** 扫描工具可自定义标题；仅放行这些已收录的 CodeQL 标准标题 */
+export const SCANNING_TITLE_SELECTOR =
+  'react-partial[partial-name="code-scanning-alert-show-header"] h1.text-wrap-balance > span:first-child'
+/** 警报列表标题本身被 ListView 通用忽略规则跳过；只在扫描列表页按已知名称放行。 */
+export const SCANNING_LIST_TITLE_SELECTOR =
+  '[data-listview-component="items-list"] [data-listview-item-title-container] :is(h1, h2, h3, h4, h5, h6):not(react-partial[partial-name="integration-permission-selector"] *)'
+export const SCANNING_TITLES: ReadonlySet<string> = new Set([
+  'Unpinned tag for a non-immutable Action or reusable workflow',
+  'Application backup allowed',
+  'Remote property injection',
+  'action functionality is already included by the runner: use gh release in a script step',
+  'glob: glob: Denial of Service (DoS) via incomplete traversal cancellation',
+  'minimatch: minimatch: Denial of Service via crafted glob pattern expansion',
+  'Improper Restriction of Operations within the Bounds of a Memory Buffe ...',
+  'Missing origin verification in handler',
+  'Missing origin verification in `postMessage` handler',
+  'Workflow does not contain permissions',
+  'Bad HTML filtering regexp',
+  'Incomplete multi-character sanitization'
+])
+
+/** PR 检查列表中的已知应用检查名称；只完整匹配，不翻译任意工作流或检查名。 */
+export const PULL_CHECK_TITLE_SELECTOR = '[data-listview-component="items-list"] [data-listview-item-title-container] > h4'
+export const PULL_CHECK_TITLES: ReadonlySet<string> = new Set(['Cursor Security Agent: Security Reviewer'])
 
 /**
  * 重新进入区域：忽略区域内由 GitHub 生成的界面块，照常翻译（其中再命中忽略规则的仍跳过）。

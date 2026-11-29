@@ -10,9 +10,11 @@
 [![版本](https://img.shields.io/github/v/release/setube/github-chinese?include_prereleases&label=%E7%89%88%E6%9C%AC)](https://github.com/setube/github-chinese/releases)
 [![许可证](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-blue)](LICENSE)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-informational)
+[![Featured｜HelloGitHub](https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=94146189aa534812be718a8548e2bfd9&claim_uid=OCYdts5lPczHag4&theme=small)](https://hellogithub.com/repository/setube/github-chinese)
+
 <br />
 [![Chrome 应用商店](https://img.shields.io/chrome-web-store/v/bgjbinlidnenibphgepagdkodcohgibe?label=Chrome&logo=googlechrome&logoColor=white&color=4285F4)](https://chromewebstore.google.com/detail/github-chinese/bgjbinlidnenibphgepagdkodcohgibe)
-[![Microsoft Edge 加载项](https://img.shields.io/badge/dynamic/json?label=Edge&logo=microsoftedge&logoColor=white&color=0078D7&prefix=v&query=%24.version&url=https%3A%2F%2Fmicrosoftedge.microsoft.com%2Faddons%2Fgetproductdetailsbycrxid%2Fahhkmjnecgfpaegcfpolmlfijmldhmbk)](https://microsoftedge.microsoft.com/addons/detail/ahhkmjnecgfpaegcfpolmlfijmldhmbk)
+[![Microsoft Edge](https://img.shields.io/badge/dynamic/json?label=Edge&logo=microsoftedge&logoColor=white&color=0078D7&prefix=v&query=%24.version&url=https%3A%2F%2Fmicrosoftedge.microsoft.com%2Faddons%2Fgetproductdetailsbycrxid%2Fahhkmjnecgfpaegcfpolmlfijmldhmbk)](https://microsoftedge.microsoft.com/addons/detail/ahhkmjnecgfpaegcfpolmlfijmldhmbk)
 [![Firefox 附加组件](https://img.shields.io/amo/v/github-chinese?label=Firefox&logo=firefoxbrowser&logoColor=white&color=FF7139)](https://addons.mozilla.org/zh-CN/firefox/addon/github-chinese/)
 [![Safari](https://img.shields.io/badge/Safari-18%2B-006CFF?logo=safari&logoColor=white)](#safarimacos)
 
@@ -232,11 +234,11 @@ GitHub Enterprise Server（如 `github.example.com`）、GHE.com（如 `octo-cor
 
 ### 付款表单
 
-赞助、Copilot、组织账单、市场订单等页面的信用卡表单是 www.zuora.com 的托管页，以跨源 iframe 嵌在页面里，默认翻译：
+赞助、Copilot、组织账单、市场订单等页面的信用卡表单是 <www.zuora.com> 的托管页，以跨源 iframe 嵌在页面里，默认翻译：
 
 - 只翻译嵌在 github.com 页面里的表单；只替换字段名、按钮与校验提示，不读取、不发送填写的内容，不参与付款。
-- www.zuora.com 的权限在安装时申请；在设置页「汉化设置」中关闭「汉化付款表单」后不再翻译，已打开的页面里的表单随即还原。
-- 在浏览器的扩展管理中撤销 www.zuora.com 的权限后同样不翻译；再开启「汉化付款表单」时重新申请。
+- <www.zuora.com> 的权限在安装时申请；在设置页「汉化设置」中关闭「汉化付款表单」后不再翻译，已打开的页面里的表单随即还原。
+- 在浏览器的扩展管理中撤销 <www.zuora.com> 的权限后同样不翻译；再开启「汉化付款表单」时重新申请。
 
 ### 自定义词库
 
@@ -446,6 +448,8 @@ flowchart LR
 | Firefox         | 128+                    |
 | Firefox Android | 128+                    |
 | Safari（macOS） | 18+                     |
+
+Firefox 的 `data_collection_permissions` 隐私声明从桌面版 140、Android 版 142 起生效。为保留 128+ 支持，清单同时保留最低版本 128 和不收集数据的 `required: ['none']` 声明，因此 `web-ext lint` / AMO 会显示两条最低版本兼容警告；它们不阻止构建或安装。旧版不会显示这项声明对应的内置提示，扩展功能仍可使用。参见 [Mozilla 的内置数据收集同意说明](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)。
 
 ## 隐私与权限
 

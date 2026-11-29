@@ -53,7 +53,7 @@ function annotationCounts(text: string): string {
  * “检查”标签页：检查套件列表、检查运行详细信息（状态、耗时、详细信息链接）、作业日志工具栏、注释、重新运行。
  * 作业日志的通用文字（Search logs、Set up job 等）由 actions 词典的 static 收录；
  * 这里补充 actions 词典放在 scoped、在拉取请求页不生效的短词。
- * 套件名、检查名、工作流名是用户内容，不收录。
+ * 套件名、檢查名、工作流程名是使用者內容；僅依使用者明確要求精確翻譯 Cursor 安全檢查名稱。
  * annotation 按术语表作「標註」，与 actions 词典一致。
  */
 export default {
@@ -61,11 +61,17 @@ export default {
     'Code scanning results': '程式碼掃描結果',
     'Check suites': '檢查套件',
     'Check run summary': '檢查執行摘要',
+    'Select a check to view from the sidebar': '從側邊欄選擇要查看的檢查',
+    'Workflow runs completed with no jobs': '工作流程執行已完成且沒有作業',
     'Re-running checks...': '正在重新執行檢查...',
     'Re-running checks…': '正在重新執行檢查…',
     'This check run has no output.': '此檢查執行沒有輸出。'
   },
   scoped: {
+    // 使用者明確指定的第三方檢查名稱；其他自訂檢查名保持原文。
+    'Cursor Security Agent: Security Reviewer': 'Cursor 安全性代理：安全性審查者',
+    'No secrets detected': '未偵測到機密',
+    'All CLA requirements met.': '已滿足所有 CLA 要求。',
     'on:': '適用於：',
     // 运行状态（小写）
     queued: '已排入佇列',
@@ -101,6 +107,20 @@ export default {
     'Go to next result': '前往下一個結果',
     'Go to previous result': '前往上一個結果'
   },
+  contextual: [
+    // 检查结果说明，前方成功耗时由独立子节点呈现；自定义检查名称不在此区域。
+    [
+      '[class*="titleDescription__"]',
+      {
+        '— Completed successfully': '— 已成功完成',
+        '— ✅ Completed successfully': '— ✅ 已成功完成'
+      }
+    ]
+  ],
+  inline: [
+    // CodeQL 检查摘要的前导状态 span 即使为空也保留；不截取任意工具日志。
+    [/^\{\}— (\d+) configurations? not found$/, '{} — 找不到 $1 個組態']
+  ],
   regexp: [
     [
       new RegExp(`^This (check|job) (${CHECK_RESULT_SOURCE})$`),

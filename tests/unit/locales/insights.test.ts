@@ -174,6 +174,18 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['Weekly from yesterday to today']
   },
   {
+    hits: [['Week of 7 Dec, 2025', `${day(2025, 12, 7)}所在周`]],
+    misses: ['Week of feature-freeze']
+  },
+  {
+    hits: [
+      ['week from Monday, Dec 1, 2025', `${day(2025, 12, 1)}星期一起的一周`],
+      ['week from Monday, Jan 26, 2026', `${day(2026, 1, 26)}星期一起的一周`],
+      ['week from Monday, Nov 16, 2026', `${day(2026, 11, 16)}星期一起的一周`]
+    ],
+    misses: ['week from Monday, release week']
+  },
+  {
     hits: [
       ['12 commits', '12 个提交'],
       ['1 commit', '1 个提交'],
@@ -182,6 +194,13 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['many commits']
   },
   // 图表无障碍文字
+  {
+    hits: [
+      ['November 16 2026', day(2026, 11, 16)],
+      ['January 4 2027', day(2027, 1, 4)]
+    ],
+    misses: ['November 16 2026 notes']
+  },
   {
     hits: [
       ['Commits over time. Interactive chart.', '提交趋势。交互式图表。'],
@@ -239,6 +258,28 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['The chart has many X axes displaying Time.']
   },
   // 依赖项关系图
+  {
+    hits: [
+      ['Dependency file checks have 3 errors.', '依赖文件检查发现 3 个错误。'],
+      ['Dependency file check has 1 error.', '依赖文件检查发现 1 个错误。']
+    ],
+    misses: ['Dependency file checks have many errors.']
+  },
+  {
+    hits: [
+      ['3 errors', '3 个错误'],
+      ['1 error', '1 个错误']
+    ],
+    misses: ['many errors']
+  },
+  {
+    hits: [
+      ['1 critical', '1 个严重警报'],
+      ['1 critical · 1 total', '1 个严重警报 · 共 1 个'],
+      ['2 high · 10 total', '2 个高危警报 · 共 10 个']
+    ],
+    misses: ['1 critical alert', 'critical · 1 total']
+  },
   {
     hits: [
       ['· Detected automatically on Oct 18, 2026 · MIT', `· 自动检测于 ${day(2026, 10, 18)} · MIT`],
@@ -310,6 +351,23 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     ],
     misses: ['Active, Pending']
   },
+  // 社区图提示框
+  {
+    hits: [
+      ['5 issues created', '已创建 5 个议题'],
+      ['1 issue created', '已创建 1 个议题'],
+      ['1,234 issues created', '已创建 1,234 个议题']
+    ],
+    misses: ['many issues created', '5 issues created yesterday']
+  },
+  {
+    hits: [
+      ['1 pull requests created', '已创建 1 个拉取请求'],
+      ['1 pull request created', '已创建 1 个拉取请求'],
+      ['1,234 pull requests created', '已创建 1,234 个拉取请求']
+    ],
+    misses: ['many pull requests created', '1 pull requests created yesterday']
+  },
   // 标星者 / 关注者
   { hits: [['Follow octocat', '关注 octocat']], misses: ['Follow the guide below'] },
   { hits: [['Unfollow monalisa', '取消关注 monalisa']], misses: ['Unfollow all users'] },
@@ -337,7 +395,18 @@ const REGEXP_CASES: readonly RegExpCase[] = [
       ['3,456 Views', '3,456 次浏览']
     ],
     misses: ['Many Clones']
-  }
+  },
+  // 存储库洞察概览
+  {
+    hits: [
+      ['33 PRs merged · 196 opened', '33 个 PR 已合并 · 196 个已创建'],
+      ['PRs merged · 196 opened', '个 PR 已合并 · 196 个已创建']
+    ],
+    misses: ['PRs merged · many opened']
+  },
+  { hits: [['PRs merged: 11', '已合并的 PR：11']], misses: ['PRs merged: many'] },
+  { hits: [['Median time to merge: 1.97 days', '合并耗时中位数：1.97天']], misses: ['Median time to merge: unknown'] },
+  { hits: [['1.97 days', '1.97天']], misses: ['many days'] }
 ]
 
 const HITS = REGEXP_CASES.flatMap(item => item.hits)
@@ -578,7 +647,7 @@ describe.each([
     translator = createTranslator({ matcher: chartMatcher, host: window, resolvePages: () => PAGES })
     translator.start()
     expect([...document.querySelectorAll('svg.highcharts-root text')].map(node => node.textContent)).toEqual(
-      months.map((_, index) => `${index + 1} 月`)
+      months.map((_, index) => `${index + 1}月`)
     )
     expect(document.querySelector('#outside')?.textContent).toBe('May')
     expect(document.querySelector('#icon')?.textContent).toBe('May')
@@ -591,7 +660,7 @@ describe.each([
     const first = document.querySelector('svg text')!
     first.textContent = 'Dec'
     await settle()
-    expect(first.textContent).toBe('12 月')
+    expect(first.textContent).toBe('12月')
     expect(document.querySelector('#visitors')?.textContent).toBe(uniqueVisitors)
     translator.stop()
     expect(first.textContent).toBe('Dec')
@@ -626,7 +695,7 @@ describe.each([
     expect(pages).toEqual(PAGES)
     translator = createTranslator({ matcher: createMatcher(bundle), host: window, resolvePages: () => pages })
     translator.start()
-    expect([...document.querySelectorAll('svg text')].map(node => node.textContent)).toEqual(months.map((_, index) => `${index + 1} 月`))
+    expect([...document.querySelectorAll('svg text')].map(node => node.textContent)).toEqual(months.map((_, index) => `${index + 1}月`))
     expect(document.querySelector('#outside')?.textContent).toBe('May')
   })
 

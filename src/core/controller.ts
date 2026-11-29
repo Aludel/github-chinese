@@ -146,7 +146,10 @@ export function createController(options: ControllerOptions): Controller {
     noteStaleCopies()
   })
 
-  const watcher = createNavigationWatcher(host, sync)
+  const watcher = createNavigationWatcher(host, sync, {
+    onStart: () => translator.beginNavigation(),
+    onRender: () => translator.endNavigation()
+  })
   sync()
   // 首次 sync 之后再开始监听：匹配器刚建好、没有旧译文，这次启动前不用比较（未监听时 check 不比较），省一次读取
   zoneWatcher.start()

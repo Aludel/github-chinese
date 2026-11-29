@@ -64,6 +64,10 @@ export default {
     // 右侧栏：最新变更、探索存储库
     'Latest changes': '最新变更',
     'View changelog →': '查看更新日志 →',
+    'Secret scanning reduces false positives for Slack': '机密扫描减少 Slack 误报',
+    'Issue statuses and repository boards are in public preview': '议题状态和存储库看板现已开放公开预览',
+    'More predictable notifications on GitHub.com': 'GitHub.com 的通知更加可预测',
+    'Copilot code review billing will default to the organization': 'Copilot 代码审查将默认向组织计费',
     'Explore repositories': '探索存储库',
     'Explore more →': '探索更多 →',
 

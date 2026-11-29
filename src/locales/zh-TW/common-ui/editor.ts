@@ -111,6 +111,7 @@ export default {
     'Add your answer here...': '在此新增答案...',
     'Use Markdown to format your comment': '使用 Markdown 設定留言格式',
     'Comment can not be empty': '留言不可空白',
+    'Field can not be empty': '欄位不可空白',
     'Update comment': '更新留言',
     'Generating text': '正在產生文字',
     'Write a comment': '撰寫留言',

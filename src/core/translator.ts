@@ -22,10 +22,17 @@
  * 与词典按翻译语言生成的时刻会不一致。
  */
 import { bilingualScopeOf, DEFAULT_BILINGUAL_SCOPES, type BilingualScope, type BilingualStyle } from '../shared/bilingual'
+import { formatTime } from '../shared/time-format'
 import { createBilingualDisplay, type BilingualTextOptions } from './bilingual'
+import { chartDateTitle, fitChartDate, isChartDate } from './chart-date'
 import {
+  ADVISORY_DESCRIPTION_HINT_SELECTOR,
+  ADVISORY_DESCRIPTION_HINTS,
   CLASSIC_PREVIEW_SELECTOR,
   CODE_CONTAINER_SELECTORS,
+  EDITOR_CONTENT_SELECTOR,
+  EDITOR_PLACEHOLDER_SELECTOR,
+  EDITOR_PLACEHOLDER_TEXT,
   EXIT_ATTRIBUTES,
   EXIT_SELECTORS,
   FORM_BLANK_TEXTS,
@@ -43,9 +50,17 @@ import {
   PLACEHOLDER_LIST_SELECTOR,
   PLACEHOLDER_SELECTOR,
   PLACEHOLDER_TEXTS,
+  PULL_CHECK_TITLE_SELECTOR,
+  PULL_CHECK_TITLES,
   REENTRY_CONTAINER_CLASS,
   REENTRY_SELECTORS,
   RULE_ONLY_ATTRIBUTES,
+  SCANNING_REENTRY_CLASS,
+  SCANNING_REENTRY_SELECTOR,
+  SCANNING_TIMELINE_SELECTOR,
+  SCANNING_LIST_TITLE_SELECTOR,
+  SCANNING_TITLE_SELECTOR,
+  SCANNING_TITLES,
   SKIP_TAG_RELEASE_SELECTORS,
   TRANSLATABLE_ATTRIBUTES
 } from './ignore'
@@ -79,7 +94,7 @@ import {
   type IgnoreIndex
 } from './selectors'
 import { applyAttributeRules, compileAttributeRules, EMPTY_ATTRIBUTE_RULES, isButtonInput, type AttributeRuleSet } from './attribute-rules'
-import { createTimeText } from './time-text'
+import { createTimeText, TIME_UPDATED_EVENT } from './time-text'
 import { translateTitleText } from './title'
 import type { LabelPart, PageKey } from './types'
 import { createUntranslatedBuffer, isSensitivePath, type UntranslatedDelta } from './untranslated'
@@ -138,8 +153,14 @@ export interface Translator {
   setFeatures(features: Partial<TranslatorFeatures>): void
   /** 比较地址；页面类型变化时基于原文重译。返回是否已全量重译 */
   checkLocation(): boolean
+  /** 导航已开始：新插入节点使用目标范围，旧页面等渲染完成再全量重译 */
+  beginNavigation(): void
+  /** 渲染完成或访问失败：补齐范围重译并同步处理尚未回调的 DOM 变动 */
+  endNavigation(): void
   /** 立即处理尚未回调的变动 */
   flush(): void
+  /** 在自动加载的列表项接入文档前本地化缺少 datetime 的时间元素后备文案 */
+  prepareDetachedTimes(roots: readonly Element[]): void
   /** 已翻译的文本节点与属性数 */
   translatedCount(): number
   /** 取出未翻译增量（诊断用） */
@@ -149,6 +170,11 @@ export interface Translator {
 /** 时间元素渲染所用 lang 的默认值 */
 export const TIME_LANG = 'zh-CN'
 const TIME_ATTRIBUTES: readonly string[] = ['lang', 'prefix', 'hour-cycle']
+/** 未升级时间元素的后备日期仍可随分页复用时刻、时区与格式。 */
+const TIME_FALLBACK_ATTRIBUTES: readonly string[] = ['datetime', 'time-zone', 'format']
+const TIME_FALLBACK_DATE_RE =
+  /^(?:on )?(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) ([1-9]|[12]\d|3[01]), (\d{4})$/
+const TIME_FALLBACK_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** relative-time 认可的 hour-cycle 取值，其余按浏览器默认 */
 const HOUR_CYCLES: ReadonlySet<string> = new Set(['h11', 'h12', 'h23', 'h24'])
 
@@ -170,10 +196,19 @@ const NON_SPACE_RE = /\S/
 /** 跳过子树的标签（小写）；head 内只有标题需要处理，单独负责 */
 const SKIP_TAGS: ReadonlySet<string> = new Set([...[...IGNORE_TAGS].map(tag => tag.toLowerCase()), 'head'])
 const SKIP_TAG_SELECTOR = [...SKIP_TAGS, ...TIME_TAGS].join(', ')
-const REENTRY_SELECTOR = REENTRY_SELECTORS.join(', ')
+const SUGGESTION_REENTRY_SELECTOR = REENTRY_SELECTORS.join(', ')
+const REENTRY_SELECTOR = [SUGGESTION_REENTRY_SELECTOR, SCANNING_REENTRY_SELECTOR].join(', ')
 const RELEASE_SELECTOR = SKIP_TAG_RELEASE_SELECTORS.join(', ')
 /** 重新进入区域不越过的祖先：跳过标签、时间元素、显式退出标记、纯代码容器 */
 const HARD_SKIP_SELECTOR = [SKIP_TAG_SELECTOR, ...EXIT_SELECTORS, ...CODE_CONTAINER_SELECTORS].join(', ')
+/** 诊断界面只越过混有警报的代码表格外壳；不越过代码格、正文、显式退出标记 */
+const SCANNING_HARD_SKIP_SELECTOR = [
+  SKIP_TAG_SELECTOR,
+  ...EXIT_SELECTORS,
+  ...CODE_CONTAINER_SELECTORS.filter(selector => selector !== '.js-file-line-container'),
+  '.markdown-body',
+  '.comment-body'
+].join(', ')
 const EXIT_SELECTOR = EXIT_SELECTORS.join(', ')
 const LABEL_SELECTOR = LABEL_SELECTORS.join(', ')
 /** 标签区域里逐层包装的层数上限（标签页的标签链接里，文字套在三层元素里） */
@@ -188,9 +223,19 @@ const OBSERVED_ATTRIBUTES = [
   ...new Set([
     ...TRANSLATABLE_ATTRIBUTES,
     ...RULE_ONLY_ATTRIBUTES,
+    // PR 检查链接切换用途时，重新判断已知检查名称的保护边界。
+    'data-action',
+    // 区域词条依赖的结构属性变动只重判已命中的少量文字，不触发整页遍历。
+    'class',
+    'id',
+    'name',
+    'role',
+    'data-component',
+    'aria-haspopup',
     // 非按钮 input 不再禁用时还原规则写入的 value
     'disabled',
     ...TIME_ATTRIBUTES,
+    ...TIME_FALLBACK_ATTRIBUTES,
     ...MIRROR_ATTRIBUTES,
     ...EXIT_ATTRIBUTES
   ])
@@ -256,8 +301,14 @@ function isReleasedTag(element: Element): boolean {
 }
 
 /** 元素是否是可重新进入的区域 */
-function isReentry(element: Element): boolean {
-  return safeMatches(element, REENTRY_SELECTOR) && !element.parentElement?.closest(HARD_SKIP_SELECTOR)
+function isReentry(element: Element, security: boolean): boolean {
+  if (safeMatches(element, SCANNING_TIMELINE_SELECTOR)) {
+    return security && element.querySelector('.TimelineItem, .branch-name') !== null
+  }
+  if (safeMatches(element, SCANNING_REENTRY_SELECTOR)) {
+    return security && !element.parentElement?.closest(SCANNING_HARD_SKIP_SELECTOR)
+  }
+  return safeMatches(element, SUGGESTION_REENTRY_SELECTOR) && !element.parentElement?.closest(HARD_SKIP_SELECTOR)
 }
 
 /** element 自身或祖先中、scope 以内（不含 scope）有无重新进入区域 */
@@ -400,6 +451,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
   })
   /** 对照展示前的单语译文：镜像属性仍写单语，不能把英文拼进表单属性 */
   let translatedValues = new WeakMap<Text, string>()
+  /** 具有区域词条候选的少量节点：结构变化后重判资格，移出区域时恢复原文。 */
+  const contextualNodes = new Set<Text>()
   let lastHref = ''
   let ignore: IgnoreIndex = compileIgnoreIndex([], doc.createElement('div'))
   /** 依赖子节点、兄弟节点的忽略选择器（逗号连接）；没有时为空串 */
@@ -429,6 +482,11 @@ export function createTranslator(options: TranslatorOptions): Translator {
   let labelsEnabled = false
   let skipSelector = SKIP_TAG_SELECTOR
   let observer: MutationObserver | null = null
+  /** Turbo 可能先改地址、再等待资源与动画帧；期间旧 DOM 仍可见 */
+  let navigating = false
+  let pendingPageRefresh = false
+  /** 范围变化时仍显示的旧译文；导航中新译出的节点不在其中，仍可随页面更新重算 */
+  let navigationWrites: WeakSet<Node> | null = null
   let batches = 0
   let textMisses = new WeakMap<Text, string>()
   let attributeMisses = new WeakMap<Element, Map<string, string>>()
@@ -484,7 +542,41 @@ export function createTranslator(options: TranslatorOptions): Translator {
 
   /** 放行的跳过标签：自身未命中忽略规则时不算跳过区域，继续向上找 */
   function isReleasedSkipTag(element: Element): boolean {
-    return SKIP_TAGS.has(element.localName) && isReleasedTag(element) && !elementMatches(ignore, element)
+    const scanningUi = isScanningUiCodeLabel(element)
+    return ((SKIP_TAGS.has(element.localName) && isReleasedTag(element)) || scanningUi) && (!elementMatches(ignore, element) || scanningUi)
+  }
+
+  /**
+   * Code Scanning 警报详情用 code/branch-name 包装固定界面标签（例如 on branch、false_positive）。
+   * 只放行详情页中可确认的固定形态；正文、代码行和动态分支名仍按忽略规则处理。
+   */
+  function isScanningUiCodeLabel(element: Element): boolean {
+    if (!pages.includes('security') || !/^\/[^/]+\/[^/]+\/security\/code-scanning\/\d+\/?$/.test(host.location.pathname)) return false
+    if (element.classList.contains('branch-name') && element.closest('.code-scanning-timeline') !== null) {
+      return normalizeText(element.textContent ?? '') === 'false positive'
+    }
+    if (element.localName !== 'code') return false
+    const value = normalizeText(element.textContent ?? '')
+    if (value === 'false_positive' || value === 'false positive') {
+      // React may wrap the fixed label in an inline span, but it must not contain a link.
+      return [...element.querySelectorAll('*')].every(child => child.localName === 'span')
+    }
+    if (value === 'on branch') {
+      if (element.childNodes.length === 1 && isTextNode(element.firstChild)) return true
+      return [...element.querySelectorAll('*')].every(child => child.localName === 'span')
+    }
+    // GitHub may put the branch link inside the same code element. Only allow the
+    // fixed prefix plus one explicit tree link; the branch name remains protected.
+    if (!value.startsWith('on branch ')) return false
+    const first = element.firstChild
+    const links = [...element.querySelectorAll('a')]
+    return (
+      isTextNode(first) &&
+      normalizeText(first.data) === 'on branch' &&
+      links.length === 1 &&
+      links[0]!.getAttribute('href')?.includes('/tree/') === true &&
+      [...element.querySelectorAll('*')].every(child => child.localName === 'a' || child.localName === 'span')
+    )
   }
 
   /** 元素自身或祖先是否属于跳过区域：最近的跳过区域内有重新进入区域包含元素时不算 */
@@ -492,7 +584,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     const skipped = closestSkipped(element)
     if (!skipped) return false
     const reentry = element.closest(REENTRY_SELECTOR)
-    return !(reentry && reentry !== skipped && skipped.contains(reentry) && isReentry(reentry))
+    return !(reentry && reentry !== skipped && skipped.contains(reentry) && isReentry(reentry, pages.includes('security')))
   }
 
   function translate(source: string): string | undefined {
@@ -502,13 +594,41 @@ export function createTranslator(options: TranslatorOptions): Translator {
   /** 文本节点的译文：词典未命中时再按所在区域查区域词条（见 ContextualRule） */
   function translateNode(node: Text, source: string): string | undefined {
     const translated = translate(source)
-    if (translated !== undefined || !LATIN_RE.test(source) || !matcher.hasContextual(pages)) return translated
+    if (translated !== undefined || !matcher.hasContextual(pages)) {
+      contextualNodes.delete(node)
+      return translated
+    }
     const parent = node.parentElement
     if (parent === null) return undefined
-    for (const [selector, hit] of matcher.contextual(source, pages)) {
-      if (parent.closest(selector) !== null) return hit
+    const candidates = matcher.contextual(source, pages)
+    if (candidates.length === 0) contextualNodes.delete(node)
+    else contextualNodes.add(node)
+    for (const [selector, hit] of candidates) {
+      if (parent.closest(selector) !== null) {
+        return hit
+      }
     }
     return undefined
+  }
+
+  /** 只检查具有区域词条候选的节点，不为每个新增代码行扫描祖先或整页。 */
+  function rejudgeContextualNodes(): void {
+    for (const node of contextualNodes) {
+      if (!node.isConnected) {
+        bilingual.forget(node)
+        translatedValues.delete(node)
+        records.restoreText(node)
+        contextualNodes.delete(node)
+        continue
+      }
+      const source = sourceOf(node)
+      if (source === CONTESTED) continue
+      const parent = node.parentElement
+      const hintRegion = parent && placeholderRegionOf(parent)
+      const formHint = hintRegion && isAdvisoryDescriptionHint(node, source) && isOuterIgnoredRoot(hintRegion)
+      if (parent && insideSkipped(parent) && !formHint) restoreSource(node, source)
+      else applyText(node, source, false)
+    }
   }
 
   // ---------- 选中项写回原文 ----------
@@ -619,6 +739,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
    * 否则再取会多计一次改回，或在解析器刚追加标点（CONTESTED、记录已改写）后取到追加后的原文
    */
   function sourceOf(node: Text): string | Contested {
+    // 等待换屏时，spinner 等无关变动也可能重扫旧文字；保留仍由本实例拥有的译文。
+    // 页面实际改写的节点不再 ownText，照常按目标范围翻译；渲染结束后统一重判。
+    if (preserveNavigationText(node)) return CONTESTED
     const known = roundSources?.get(node)
     if (known !== undefined) return known
     if (roundSources === null || !records.hasText(node) || records.ownText(node)) return records.textSource(node)
@@ -640,9 +763,185 @@ export function createTranslator(options: TranslatorOptions): Translator {
   }
 
   /** 只装饰词典命中的正文，原文记录始终使用节点自己的真实原文 */
-  function writeTranslation(node: Text, source: string, translated: string, options?: BilingualTextOptions): void {
+  function writeTranslation(
+    node: Text,
+    source: string,
+    translated: string,
+    options?: BilingualTextOptions & { contextual?: boolean }
+  ): void {
+    if (!options?.contextual) contextualNodes.delete(node)
     translatedValues.set(node, translated)
-    records.writeText(node, source, fitting.fit(node, bilingual.format(node, options?.hoverSource ?? source, translated, options)))
+    // 图表文字有固定位置与宽度，双语在悬停中展示，避免轴标签和图例被英文撑开。
+    const display = node.parentElement?.namespaceURI === 'http://www.w3.org/2000/svg' ? { ...options, forceHover: true } : options
+    records.writeText(node, source, fitting.fit(node, bilingual.format(node, options?.hoverSource ?? source, translated, display)))
+  }
+
+  const editorPlaceholders = new Set<Element>()
+
+  /** 只处理 CodeMirror 自己生成的只读占位小部件，文件内容与外层退出标记仍受保护。 */
+  function translateEditorPlaceholder(element: Element): void {
+    if (!element.classList.contains('cm-placeholder') && !editorPlaceholders.has(element)) return
+    const restore = (): void => {
+      if (editorPlaceholders.delete(element)) restoreSubtree(element)
+    }
+    const content = element.parentElement?.parentElement
+    const scroller = content?.parentElement
+    // cm-content 自带 translate=no；例外仅限只读占位，滚动容器及外层的退出标记仍然生效。
+    if (
+      !pages.includes('code') ||
+      !/^\/[^/]+\/[^/]+\/(?:new|edit)\/[^/]+(?:\/|$)/.test(host.location.pathname) ||
+      !safeMatches(element, EDITOR_PLACEHOLDER_SELECTOR) ||
+      element.childNodes.length !== 1 ||
+      !isTextNode(element.firstChild) ||
+      !content ||
+      !scroller ||
+      safeMatches(content, '.notranslate, [data-gcn-ignore]') ||
+      closestSkipped(scroller) !== null ||
+      closestSkipped(element) !== content
+    ) {
+      restore()
+      return
+    }
+    const node = element.firstChild
+    const source = sourceOf(node)
+    if (source === CONTESTED) return
+    const translated = normalizeText(source) === EDITOR_PLACEHOLDER_TEXT ? translate(source) : undefined
+    if (translated === undefined) {
+      restoreSource(node, source)
+      editorPlaceholders.delete(element)
+      return
+    }
+    writeTranslation(node, source, translated)
+    editorPlaceholders.add(element)
+  }
+
+  function translateEditorPlaceholders(scope: Element): void {
+    if (!pages.includes('code')) return
+    if (scope.classList.contains('cm-placeholder')) translateEditorPlaceholder(scope)
+    else if (scope.classList.contains('cm-line') || safeMatches(scope, EDITOR_CONTENT_SELECTOR)) {
+      for (const placeholder of scope.getElementsByClassName('cm-placeholder')) translateEditorPlaceholder(placeholder)
+    }
+  }
+
+  /** 被保护的扫描标题只匹配完整标准名称，不对用户/第三方工具的标题应用通用词典。 */
+  function translateScanningTitle(element: Element): void {
+    const path = host.location.pathname
+    const isAlertDetail = /^\/[^/]+\/[^/]+\/security\/code-scanning\/[1-9]\d*\/?$/.test(path)
+    const isAlertList = /^\/[^/]+\/[^/]+\/security\/code-scanning\/?$/.test(path)
+    if (
+      !pages.includes('security') ||
+      !(
+        (isAlertDetail && safeMatches(element, SCANNING_TITLE_SELECTOR)) ||
+        (isAlertList && safeMatches(element, SCANNING_LIST_TITLE_SELECTOR))
+      ) ||
+      element.children.length > 0 ||
+      safeMatches(element, SCANNING_HARD_SKIP_SELECTOR) ||
+      element.parentElement?.closest(SCANNING_HARD_SKIP_SELECTOR) ||
+      closestSkipped(element) !== element
+    )
+      return
+    const nodes = childTexts(element)
+    const sources = nodes.map(sourceOf)
+    if (sources.includes(CONTESTED)) return
+    const originals = sources as string[]
+    const source = originals.join('')
+    const translated = SCANNING_TITLES.has(normalizeText(source)) ? translate(source) : undefined
+    nodes.forEach((node, index) => {
+      if (translated === undefined) restoreSource(node, originals[index]!)
+      else writeTranslation(node, originals[index]!, index === 0 ? translated : '')
+    })
+  }
+
+  const pullCheckTitleNodes = new Map<Element, Element>()
+
+  /** 已知检查名称仍位于受保护的列表标题内，只对真实检查链接里的完整名称放行。 */
+  function translatePullCheckTitle(element: Element): void {
+    if (!pages.includes('pulls')) return
+    const heading = element.closest('h4')
+    if (!heading) return
+    const previous = pullCheckTitleNodes.get(heading)
+    const restore = (): void => {
+      if (!previous) return
+      restoreSubtree(previous)
+      pullCheckTitleNodes.delete(heading)
+    }
+    const route = /^(\/[^/]+\/[^/]+\/pull\/[1-9]\d*)(?:\/checks)?\/?$/.exec(host.location.pathname)
+    if (
+      !route ||
+      !safeMatches(heading, PULL_CHECK_TITLE_SELECTOR) ||
+      heading.children.length !== 1 ||
+      safeMatches(heading, HARD_SKIP_SELECTOR)
+    ) {
+      restore()
+      return
+    }
+    const link = heading.firstElementChild!
+    if (link.localName !== 'a' || link.getAttribute('data-action') !== 'view_check_details' || link.children.length !== 1) {
+      restore()
+      return
+    }
+    const title = link.firstElementChild!
+    if (
+      title.localName !== 'span' ||
+      title.children.length > 0 ||
+      childTexts(heading).some(node => NON_SPACE_RE.test(node.data)) ||
+      childTexts(link).some(node => NON_SPACE_RE.test(node.data)) ||
+      closestSkipped(title) !== heading ||
+      (heading.parentElement && closestSkipped(heading.parentElement) !== null)
+    ) {
+      restore()
+      return
+    }
+    try {
+      const href = link.getAttribute('href')
+      if (!href) {
+        restore()
+        return
+      }
+      const target = new URL(href, host.location.href)
+      const runIds = target.searchParams.getAll('check_run_id')
+      if (
+        target.origin !== host.location.origin ||
+        target.pathname !== `${route[1]}/checks` ||
+        runIds.length !== 1 ||
+        !/^[1-9]\d*$/.test(runIds[0]!)
+      ) {
+        restore()
+        return
+      }
+    } catch {
+      restore()
+      return
+    }
+    if (previous && previous !== title) restore()
+    const nodes = childTexts(title)
+    const sources = nodes.map(sourceOf)
+    if (sources.includes(CONTESTED)) return
+    const originals = sources as string[]
+    const source = originals.join('')
+    const translated = PULL_CHECK_TITLES.has(normalizeText(source)) ? translate(source) : undefined
+    nodes.forEach((node, index) => {
+      if (translated === undefined) restoreSource(node, originals[index]!)
+      else writeTranslation(node, originals[index]!, index === 0 ? translated : '')
+    })
+    if (translated === undefined) pullCheckTitleNodes.delete(heading)
+    else pullCheckTitleNodes.set(heading, title)
+  }
+
+  /** Highcharts 把过长的日期缩成 N…，完整原文保存在同一 text 的 title 内。 */
+  function applyTruncatedChartDate(node: Text, source: string): boolean {
+    const title = chartDateTitle(node)
+    if (title === null || !/(?:…|\.{3})$/.test(source)) return false
+    const sources = childTexts(title).map(sourceOf)
+    if (sources.includes(CONTESTED)) return false
+    const full = (sources as string[]).join('')
+    const prefix = source.replace(/(?:…|\.{3})$/, '')
+    // 仅接受日期和其实际缩写；相同结构的用户类别、系列名不在这里推测。
+    if (!prefix || !full.startsWith(prefix) || !isChartDate(full)) return false
+    const translated = translateNode(node, full)
+    if (translated === undefined) return false
+    writeTranslation(node, source, fitChartDate(node, source, translated), { hoverSource: full, forceHover: true })
+    return true
   }
 
   /** 按已取得的原文处理单个文本节点；collect 为 false 时不记未翻译 */
@@ -650,9 +949,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
     if (source === CONTESTED) return
     const translated = translateNode(node, source)
     if (translated !== undefined) {
-      writeTranslation(node, source, translated)
+      writeTranslation(node, source, translated, { contextual: contextualNodes.has(node) })
       return
     }
+    if (applyTruncatedChartDate(node, source)) return
     restoreSource(node, source)
     if (collect) noteTextMiss(node, source)
   }
@@ -670,6 +970,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (i === 0) {
         writeTranslation(node, sources[i] as string, translated, { hoverSource: source, host: region })
       } else {
+        contextualNodes.delete(node)
         bilingual.forget(node)
         translatedValues.set(node, '')
         records.writeText(node, sources[i] as string, '')
@@ -696,10 +997,14 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (source === CONTESTED) return
       const translated = translateNode(node, source)
       if (translated === undefined) {
+        if (applyTruncatedChartDate(node, source)) {
+          hits++
+          return
+        }
         restoreSource(node, source)
         misses.push([node, source])
       } else {
-        writeTranslation(node, source, translated)
+        writeTranslation(node, source, translated, { contextual: contextualNodes.has(node) })
         hits++
       }
     })
@@ -838,6 +1143,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
 
   function translateAttribute(element: Element, name: string, current: string | null): void {
     if (current === null) return
+    if (navigationWrites?.has(element) && records.ownAttribute(element, name, current)) return
     const source = records.attributeSource(element, name, current)
     if (source === CONTESTED || source === null) return
     // 其他扩展按英文值选择元素的属性：保持原文（已翻译的还原），不记未翻译
@@ -916,8 +1222,119 @@ export function createTranslator(options: TranslatorOptions): Translator {
     return translated ?? source
   }
 
+  /** 后备文本只有在原生组件尚未建立 shadowRoot 时可见；仅记录本分支实际写入的日期。 */
+  const timeFallbackNodes = new WeakMap<Element, readonly Text[]>()
+  const timeFallbackRefs = new Set<WeakRef<Element>>()
+  const timeFallbackRefOf = new WeakMap<Element, WeakRef<Element>>()
+
+  function restoreTimeFallback(element: Element): void {
+    const reference = timeFallbackRefOf.get(element)
+    if (reference) timeFallbackRefs.delete(reference)
+    timeFallbackRefOf.delete(element)
+    const nodes = timeFallbackNodes.get(element)
+    if (!nodes) return
+    for (const node of nodes) {
+      bilingual.forget(node)
+      translatedValues.delete(node)
+      records.restoreText(node)
+    }
+    timeFallbackNodes.delete(element)
+  }
+
+  /** 后备日期可按 UTC、本地或显式继承的时区显示，但不能覆盖与真实时刻无关的业务日期。 */
+  function matchesTimeFallbackDate(time: number, year: number, month: number, day: number, timeZone: string | undefined): boolean {
+    const value = new Date(time)
+    if (
+      (value.getUTCFullYear() === year && value.getUTCMonth() === month && value.getUTCDate() === day) ||
+      (value.getFullYear() === year && value.getMonth() === month && value.getDate() === day)
+    )
+      return true
+    if (!timeZone) return false
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(time)
+      return (
+        Number(parts.find(part => part.type === 'year')?.value) === year &&
+        Number(parts.find(part => part.type === 'month')?.value) === month + 1 &&
+        Number(parts.find(part => part.type === 'day')?.value) === day
+      )
+    } catch {
+      return false
+    }
+  }
+
+  function translateTimeFallback(element: Element): void {
+    const datetime = element.getAttribute('datetime')
+    const time = Date.parse(datetime ?? '')
+    if ((element.shadowRoot && element.isConnected) || element.children.length > 0 || (datetime !== null && !Number.isFinite(time))) {
+      restoreTimeFallback(element)
+      return
+    }
+    const nodes = childTexts(element)
+    const previous = timeFallbackNodes.get(element)
+    if (previous && (previous.length !== nodes.length || previous.some((node, index) => node !== nodes[index]))) {
+      restoreTimeFallback(element)
+    }
+    const sources = nodes.map(sourceOf)
+    if (sources.includes(CONTESTED)) return
+    const originals = sources as string[]
+    const source = originals.join('')
+    const date = TIME_FALLBACK_DATE_RE.exec(normalizeText(source))
+    const month = date ? TIME_FALLBACK_MONTHS.indexOf(date[1]!.slice(0, 3)) : -1
+    const parsed = date ? new Date(Date.UTC(Number(date[3]), month, Number(date[2]))) : null
+    const timeZone = element.closest('[time-zone]')?.getAttribute('time-zone') || undefined
+    if (
+      !date ||
+      parsed?.getUTCFullYear() !== Number(date[3]) ||
+      parsed.getUTCMonth() !== month ||
+      parsed.getUTCDate() !== Number(date[2]) ||
+      (datetime !== null && !matchesTimeFallbackDate(time, Number(date[3]), month, Number(date[2]), timeZone))
+    ) {
+      restoreTimeFallback(element)
+      return
+    }
+    // 复用现有日期词条；不能把 Warning 等任意业务文字当作时间元素的后备内容翻译。
+    // 缺少 datetime 的服务器分页项仍是语义明确的时间标签；保留它提供的完整日期，不凭空构造具体时刻。
+    const translated =
+      datetime !== null && features.timeFormat ? formatTime(features.timeFormat, time, { lang: timeLang, timeZone }) : translate(source)
+    if (translated === undefined) {
+      restoreTimeFallback(element)
+      return
+    }
+    // 时间保持单语，与组件升级后的原生渲染一致；仍逐段记录原文，供关闭时间本地化时还原。
+    nodes.forEach((node, index) => {
+      const value = index === 0 ? translated : ''
+      bilingual.forget(node)
+      translatedValues.set(node, value)
+      records.writeText(node, originals[index]!, fitting.fit(node, value))
+    })
+    if (!timeFallbackNodes.has(element)) {
+      const reference = new WeakRef(element)
+      timeFallbackRefs.add(reference)
+      timeFallbackRefOf.set(element, reference)
+    }
+    timeFallbackNodes.set(element, nodes)
+  }
+
+  /** 每批只重判译过的后备时间，不扫描新增代码行；断连时先还原，避免稍后插入保护区时残留译文。 */
+  function restoreTrackedTimeFallbacks(all = false): void {
+    for (const reference of timeFallbackRefs) {
+      const element = reference.deref()
+      if (!element) timeFallbackRefs.delete(reference)
+      else if (all || !element.isConnected || isSkippedElement(element)) restoreTime(element)
+    }
+  }
+
+  /** 组件延迟升级后只保留原生可见渲染，隐藏的 light DOM 恢复页面自己的后备原文。 */
+  function restoreUpgradedTimeFallback(event: Event): void {
+    const target = event.composedPath()[0] as Node | undefined
+    if (target?.nodeType !== ELEMENT_NODE) return
+    const element = target as Element
+    if (TIME_TAGS.has(element.localName) && element.shadowRoot) restoreTimeFallback(element)
+  }
+
   /** 还原时间元素的 lang、prefix、hour-cycle 与改写过的 title */
   function restoreTime(element: Element): void {
+    restoreTimeFallback(element)
     records.restoreAttributes(element, TIME_ATTRIBUTES)
     timeText.restore(element)
   }
@@ -963,6 +1380,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     // 只有小时制要变：元素重新渲染，但相对时间的文字不变，title 是页面自定义值时也不变，不会派发事件；
     // 文字先补空格（元素渲染时发现文字不同会写回并派发事件，事件中再补），title 留给渲染后的事件
     else if (langMatches) timeText.syncText(element)
+    translateTimeFallback(element)
   }
 
   // ---------- 遍历 ----------
@@ -981,11 +1399,14 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (TRANSLATABLE.has(name) || (name === 'href' && attributeRules.has(name))) (found ??= []).push(name, attribute.value)
       else if (MIRROR.has(name)) mirrored = true
     }
-    if (ignored) {
+    if (ignored && !isScanningUiCodeLabel(element)) {
       if (mode === 'retranslate') restoreSubtree(element)
       applyRootRules(element)
       const placeholder = placeholderNode(element)
       if (placeholder) translatePlaceholder(placeholder)
+      translateScanningTitle(element)
+      translatePullCheckTitle(element)
+      translateEditorPlaceholders(element)
       // 正文里的表单空字段照常翻译
       if (safeMatches(element, FORM_BODY_SELECTOR)) translateFormBlanks(element)
       // 遍历走到的忽略区域根都是最外层的：命中标签区域时其中的默认标签照常翻译
@@ -1005,7 +1426,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       else if (tracksInputValue(element)) syncInputValue(element)
     }
     if (mirrored && mirrorPending && isMirrorElement(element)) mirrorPending.push(element)
-    if (SKIP_TAGS.has(localName) && !isReleasedTag(element)) return FILTER_REJECT
+    if (SKIP_TAGS.has(localName) && !isReleasedTag(element) && !isScanningUiCodeLabel(element)) return FILTER_REJECT
     // 整句可能从链接槽位开始：先判定宿主，槽位内的译文才会继承整句的悬停方式。
     if (bilingualHere()) inline.rejudge(element)
     return FILTER_ACCEPT
@@ -1050,13 +1471,32 @@ export function createTranslator(options: TranslatorOptions): Translator {
    * 容器自身或其在 scope 内的祖先是重新进入区域时跳过：其子元素随该区域遍历，或在该区域内被拒的区域里另行查找。
    */
   function walkReentries(scope: Element, mode: WalkMode): void {
+    if (!scope.firstElementChild) return
+    // 安全扫描的警报块在 .js-file-line-container 内，与代码行相邻；只找语义明确的 aside。
+    if (pages.includes('security')) {
+      const scanning = new Set<Element>()
+      // 代码表格里的诊断 aside 只在非正文容器中重入；正文里仅查找有扫描时间线语义的块。
+      if (!safeMatches(scope, SCANNING_HARD_SKIP_SELECTOR)) {
+        for (const target of scope.getElementsByClassName(SCANNING_REENTRY_CLASS)) {
+          scanning.add(target)
+        }
+        // 数据流弹窗省略警报 aside 的类名，但仍保留直接子诊断消息的语义类。
+        for (const message of scope.getElementsByClassName('cs-message')) {
+          if (message.parentElement) scanning.add(message.parentElement)
+        }
+      }
+      for (const timeline of scope.querySelectorAll(SCANNING_TIMELINE_SELECTOR)) scanning.add(timeline)
+      for (const target of scanning) {
+        if (isReentry(target, true) && !hasReentryWithin(target.parentElement!, scope)) walkTree(target, mode)
+      }
+    }
     // scope 自身是纯代码容器、显式退出标记等时，其中的区域都不能重新进入
-    if (!scope.firstElementChild || safeMatches(scope, HARD_SKIP_SELECTOR)) return
+    if (safeMatches(scope, HARD_SKIP_SELECTOR)) return
     const targets: Element[] = []
     const collect = (container: Element): void => {
       if (hasReentryWithin(container, scope)) return
       for (let child = container.firstElementChild; child; child = child.nextElementSibling) {
-        if (isReentry(child)) targets.push(child)
+        if (isReentry(child, pages.includes('security'))) targets.push(child)
       }
     }
     if (scope.classList.contains(REENTRY_CONTAINER_CLASS)) collect(scope)
@@ -1132,11 +1572,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
     const root = doc.documentElement
     if (!root) return
     beginRound()
+    rejudgeContextualNodes()
     walk(root, mode)
     endRound()
   }
 
   function restoreElement(element: Element): void {
+    if (navigationWrites?.has(element)) return
     records.restoreAttributes(element)
     if (TIME_TAGS.has(element.localName)) timeText.restore(element)
   }
@@ -1147,6 +1589,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
     const walker = doc.createTreeWalker(root, SHOW_ELEMENT | SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (node.nodeType === TEXT_NODE) {
+        // 目标忽略规则可能因旧屏的 spinner 或属性变化而命中；只保留旧屏仍由本实例拥有的译文。
+        if (preserveNavigationText(node as Text)) continue
         bilingual.forget(node as Text)
         translatedValues.delete(node as Text)
         records.restoreText(node as Text)
@@ -1197,8 +1641,17 @@ export function createTranslator(options: TranslatorOptions): Translator {
     const addHost = (element: Element | null): void => {
       if (element !== null) hosts.add(element)
     }
+    // 图表重绘有时只更新完整 title，原先的可见缩写节点也需要重新取日期。
+    const seedChartDate = (target: Node): void => {
+      const element = target.nodeType === ELEMENT_NODE ? (target as Element) : target.parentElement
+      if (element?.localName !== 'title') return
+      const label = element.parentElement
+      if (label === null) return
+      for (const text of childTexts(label)) if (chartDateTitle(text) === element) seeds.add(text)
+    }
     for (const mutation of mutations) {
       if (mutation.type === 'childList') {
+        seedChartDate(mutation.target)
         if (mutation.target.nodeType === ELEMENT_NODE) reshaped.add(mutation.target as Element)
         if (mutation.addedNodes.length > 0) addedTo.add(mutation.target)
         for (const node of mutation.addedNodes) {
@@ -1220,6 +1673,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       } else if (mutation.type === 'characterData') {
         const target = mutation.target
         if (!isTextNode(target) || records.ownText(target)) continue
+        seedChartDate(target)
         seeds.add(target)
         if (target.parentElement) rewritten.add(target.parentElement)
       } else if (mutation.attributeName) {
@@ -1256,7 +1710,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
     rejudgeHosts(hosts, roots)
     processReshapedMerges(reshaped)
     processAttributeChanges(changed, roots)
-    for (const element of reshaped) if (element.isConnected) restoreStructural(element)
+    for (const element of reshaped) {
+      if (!element.isConnected) continue
+      restoreStructural(element)
+      if (TIME_TAGS.has(element.localName) && !isSkippedElement(element)) processTime(element)
+      // 诊断消息可能晚于 aside 的标题/按钮插入；:has() 此时才使整块具备重入资格。
+      if (pages.includes('security') && element.localName === 'aside' && isReentry(element, true)) walkTree(element, 'translate')
+    }
     endRound()
   }
 
@@ -1277,10 +1737,19 @@ export function createTranslator(options: TranslatorOptions): Translator {
   function parentState(parent: Element, roots: ReadonlySet<Element>): ParentState {
     if (isCovered(parent, roots)) return 'covered'
     if (!insideSkipped(parent)) return 'open'
-    return parent.closest(HARD_SKIP_SELECTOR) ? 'closed' : 'search'
+    if (!parent.closest(HARD_SKIP_SELECTOR)) return 'search'
+    return pages.includes('security') && !parent.closest(SCANNING_HARD_SKIP_SELECTOR) ? 'search' : 'closed'
   }
 
   function processRoots(roots: ReadonlySet<Element>): void {
+    rejudgeContextualNodes()
+    restoreTrackedTimeFallbacks()
+    for (const placeholder of [...editorPlaceholders]) translateEditorPlaceholder(placeholder)
+    // 只重判本实例译过的少量检查标题；不为代码区追加的每一行查找祖先或扫描子树。
+    for (const heading of [...pullCheckTitleNodes.keys()]) {
+      if (!heading.isConnected || !pages.includes('pulls')) pullCheckTitleNodes.delete(heading)
+      else translatePullCheckTitle(heading)
+    }
     // 同一批变动常向同一父元素插入大量节点（代码视图虚拟滚动的行、差异行）：按父元素缓存判断
     const states = new Map<Element, ParentState>()
     const stateOf = (parent: Element): ParentState => {
@@ -1302,10 +1771,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
       const parent = root.parentElement
       const state = parent ? stateOf(parent) : 'open'
       if (state === 'open') walk(root, 'translate')
+      else if (state === 'closed') translateEditorPlaceholders(root)
       // 插入跳过区域内的只遍历其中的重新进入区域（经典视图的模板克隆、React 门户、正文整体替换）；
       // 根节点自身是重新进入区域时照常遍历
       else if (state === 'search' && parent !== null) {
-        walk(root, 'translate', !isReentry(root))
+        walk(root, 'translate', !isReentry(root, pages.includes('security')))
+        translateScanningTitle(root)
+        translatePullCheckTitle(root)
         // 经典评论框预览区：脚本用 innerHTML 换上的占位段落；赞助等级说明里换上的占位列表、列表项
         const region = placeholderRegionOf(root)
         if (region !== root) translateRegionPlaceholder(region)
@@ -1320,9 +1792,16 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
   }
 
-  /** 文本组是否可能需要处理：含英文，或有写入记录（已翻译 / 已置空），或只有空白（紧邻全角标点时置空，见 fit.ts） */
+  /** 文本组是否可能需要处理：含英文、区域词条或写入记录，或只有空白（全角标点旁的间距，见 fit.ts） */
   function runNeedsWork(run: readonly Text[]): boolean {
-    return run.some(node => LATIN_RE.test(node.data) || records.hasText(node)) || SPACE_ONLY_RE.test(run.map(node => node.data).join(''))
+    return (
+      run.some(
+        node =>
+          LATIN_RE.test(node.data) ||
+          records.hasText(node) ||
+          (matcher.hasContextual(pages) && matcher.contextual(node.data, pages).length > 0)
+      ) || SPACE_ONLY_RE.test(run.map(node => node.data).join(''))
+    )
   }
 
   /** kbd 内的文字变化、kbd 旁增删节点：改由 kbd 所在片段中的文本定位（见 kbdNeighbor） */
@@ -1350,6 +1829,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (!work && !mergeIndex.selector && !run.some(inline.isPunctNode)) continue
       if (roots.size > 0 && isCovered(element, roots)) continue
       if (insideSkipped(element)) {
+        if (TIME_TAGS.has(element.localName) && !isSkippedElement(element)) processTime(element)
+        translateScanningTitle(element)
+        translatePullCheckTitle(element)
+        translateEditorPlaceholder(element)
         // 文字在经典评论框预览区的段落里、赞助等级说明的列表项里时按所在区域判断
         translateRegionPlaceholder(placeholderRegionOf(element))
         // 文字在正文的表单空字段里时照常翻译
@@ -1411,7 +1894,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
    */
   function elementState(element: Element): 'inside' | 'root' | 'open' {
     const parent = element.parentElement
-    if (parent !== null && insideSkipped(parent) && !isReentry(element)) return 'inside'
+    if (parent !== null && insideSkipped(parent) && !isReentry(element, pages.includes('security'))) return 'inside'
     return elementMatches(ignore, element) ? 'root' : 'open'
   }
 
@@ -1424,6 +1907,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     for (const name of attributeRules.keys()) {
       const current = element.getAttribute(name)
       if (current === null) continue
+      if (navigationWrites?.has(element) && records.ownAttribute(element, name, current)) continue
       const source = records.attributeSource(element, name, current)
       if (source === CONTESTED || source === null) continue
       const desired = applyAttributeRules(attributeRules, element, name, source) ?? source
@@ -1458,7 +1942,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
     if (!isTextNode(node)) return null
     // 写过译文的节点按记录判断（解析器在译文后追加的文字由 sourceOf 识别），没有记录时看当前文字
-    if (!records.hasText(node) && !PLACEHOLDER_TEXTS.has(normalizeText(node.data))) return null
+    if (!records.hasText(node) && !PLACEHOLDER_TEXTS.has(normalizeText(node.data)) && !isAdvisoryDescriptionHint(node, node.data))
+      return null
     return safeMatches(region, selector) && !safeMatches(region, EXIT_SELECTOR) ? node : null
   }
 
@@ -1471,8 +1956,25 @@ export function createTranslator(options: TranslatorOptions): Translator {
   /** 占位区域里只有占位文字（PLACEHOLDER_TEXTS）时照常翻译；其余内容仍不处理，也不记未翻译 */
   function translatePlaceholder(node: Text): void {
     const source = sourceOf(node)
-    if (source === CONTESTED || !PLACEHOLDER_TEXTS.has(normalizeText(source))) return
+    if (source === CONTESTED) return
+    const region = node.parentElement?.parentElement
+    const advisory = region && safeMatches(region, ADVISORY_DESCRIPTION_HINT_SELECTOR)
+    if (advisory ? !isAdvisoryDescriptionHint(node, source) : !PLACEHOLDER_TEXTS.has(normalizeText(source))) return
     applyText(node, source, false)
+  }
+
+  /** 新建公告表单的固定帮助段落；相同原文出现在作者正文或别的表单时不放行。 */
+  function isAdvisoryDescriptionHint(node: Text, source: string): boolean {
+    if (!pages.includes('security') || !/^\/[^/]+\/[^/]+\/security\/advisories\/new\/?$/.test(host.location.pathname)) return false
+    const paragraph = node.parentElement
+    const region = paragraph?.parentElement
+    return (
+      !!region &&
+      soleParagraph(region) === paragraph &&
+      !safeMatches(region, EXIT_SELECTOR) &&
+      safeMatches(region, ADVISORY_DESCRIPTION_HINT_SELECTOR) &&
+      ADVISORY_DESCRIPTION_HINTS[region.id] === normalizeText(source)
+    )
   }
 
   // ---------- 表单空字段 ----------
@@ -1669,7 +2171,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     const region = ignore.selector ? closestOf(element, ignore.selector) : null
     if (!region) return null
     const reentry = element.closest(REENTRY_SELECTOR)
-    return reentry && reentry !== region && region.contains(reentry) && isReentry(reentry) ? null : region
+    return reentry && reentry !== region && region.contains(reentry) && isReentry(reentry, pages.includes('security')) ? null : region
   }
 
   /**
@@ -1686,6 +2188,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
       forgetWithin(region)
       applyRootRules(region)
       walk(region, 'translate', true)
+      translateScanningTitle(region)
+      translatePullCheckTitle(region)
       translateLabelsAt(region)
       fitting.touch(region)
     }
@@ -1772,6 +2276,18 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (EXIT_ATTRIBUTES.some(name => names.has(name))) {
         const region = ignoredRegion(element)
         if (region) restoreIfWritten(region)
+        // 标题仍属于受保护区域，退出标记移除时只按其完整标准名称重新判断。
+        translateScanningTitle(element)
+        translatePullCheckTitle(element)
+      }
+      if (names.has('href') || names.has('data-action')) translatePullCheckTitle(element)
+      if (
+        TIME_TAGS.has(element.localName) &&
+        !element.shadowRoot &&
+        TIME_FALLBACK_ATTRIBUTES.some(name => names.has(name)) &&
+        !isSkippedElement(element)
+      ) {
+        processTime(element)
       }
       if (roots.size > 0 && isCovered(element, roots)) continue
       const relevant = relevantAttributes(element, names)
@@ -1815,10 +2331,36 @@ export function createTranslator(options: TranslatorOptions): Translator {
 
   // ---------- 状态切换 ----------
 
+  /** 只记下已经写入的旧屏节点，不查词典、不修改 DOM */
+  function retainNavigationWrites(): void {
+    navigationWrites ??= new WeakSet()
+    const walker = doc.createTreeWalker(doc, SHOW_ELEMENT | SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType === TEXT_NODE ? records.ownText(node as Text) : records.translatedAttributes(node as Element) > 0) {
+        navigationWrites.add(node)
+      }
+    }
+  }
+
+  function preserveNavigationText(node: Text): boolean {
+    if (!navigationWrites?.has(node)) return false
+    if (records.ownText(node)) return true
+    // 页面改写了同一个 Text 后，它已是目标屏内容，之后的拼接也应立即重算。
+    navigationWrites.delete(node)
+    return false
+  }
+
   function retranslate(): void {
-    bilingual.reset()
-    walkDocument('retranslate')
-    syncTitle()
+    // 语言、词条或双语设置的显式变化仍立即生效，不被导航期间的旧屏保护拦住。
+    const retained = navigationWrites
+    navigationWrites = null
+    try {
+      bilingual.reset()
+      walkDocument('retranslate')
+      syncTitle()
+    } finally {
+      navigationWrites = retained
+    }
   }
 
   function checkLocation(): boolean {
@@ -1836,6 +2378,12 @@ export function createTranslator(options: TranslatorOptions): Translator {
     pages = next
     pagesKey = key
     compileIgnore()
+    if (navigating) {
+      retainNavigationWrites()
+      pendingPageRefresh = true
+      return false
+    }
+    pendingPageRefresh = false
     retranslate()
     return true
   }
@@ -1844,6 +2392,17 @@ export function createTranslator(options: TranslatorOptions): Translator {
     for (const element of doc.querySelectorAll(TIME_SELECTOR)) {
       if (!features.translateTime) restoreTime(element)
       else if (!isSkippedElement(element)) processTime(element)
+    }
+  }
+
+  function prepareDetachedTimes(roots: readonly Element[]): void {
+    if (!active || !features.translateTime) return
+    for (const root of roots) {
+      const times = [...(TIME_TAGS.has(root.localName) ? [root] : []), ...root.querySelectorAll(TIME_SELECTOR)]
+      for (const element of times) {
+        if (element.isConnected || element.hasAttribute('datetime') || isSkippedElement(element)) continue
+        processTime(element)
+      }
     }
   }
 
@@ -1891,6 +2450,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       pagesKey = pages.join('|')
       compileIgnore()
       timeText.attach()
+      doc.addEventListener(TIME_UPDATED_EVENT, restoreUpgradedTimeFallback, true)
       bilingual.attach()
       walkDocument('translate')
       syncTitle()
@@ -1903,15 +2463,26 @@ export function createTranslator(options: TranslatorOptions): Translator {
     stop() {
       if (!active) return
       active = false
+      navigating = false
+      pendingPageRefresh = false
+      navigationWrites = null
       observer?.disconnect()
       observer = null
       doc.removeEventListener('DOMContentLoaded', restoreParsed)
       doc.defaultView?.removeEventListener('click', onPickedClick)
       timeText.detach()
+      doc.removeEventListener(TIME_UPDATED_EVENT, restoreUpgradedTimeFallback, true)
       bilingual.detach()
+      restoreTrackedTimeFallbacks(true)
+      timeFallbackRefs.clear()
       const root = doc.documentElement
       if (root) restoreSubtree(root)
+      for (const node of contextualNodes) records.restoreText(node)
+      for (const placeholder of editorPlaceholders) restoreSubtree(placeholder)
       records.clear()
+      contextualNodes.clear()
+      pullCheckTitleNodes.clear()
+      editorPlaceholders.clear()
       translatedValues = new WeakMap()
       inline.reset()
       fitting.reset()
@@ -1959,7 +2530,25 @@ export function createTranslator(options: TranslatorOptions): Translator {
 
     checkLocation,
 
+    beginNavigation() {
+      if (active) navigating = true
+    },
+
+    endNavigation() {
+      if (!active) return
+      navigating = false
+      navigationWrites = null
+      // 重定向、后退或失败回滚后的最终地址可能与等待期间不同。
+      const refreshed = checkLocation()
+      if (!active) return
+      if (pendingPageRefresh && !refreshed) retranslate()
+      pendingPageRefresh = false
+      flushMutations()
+    },
+
     flush: flushMutations,
+
+    prepareDetachedTimes,
 
     translatedCount() {
       return active ? countTranslated() : 0

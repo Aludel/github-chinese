@@ -11,6 +11,8 @@ export default {
     // 列表
     'Prebuild configuration created': '已建立預先建置設定',
     'Prebuild configuration deleted': '已刪除預先建置設定',
+    "There was a problem saving your prebuild configuration: Branch can't be blank": '儲存預先建置設定時發生錯誤：分支不能為空白',
+    'There was a problem saving your prebuild configuration:': '儲存預先建置設定時發生錯誤：',
     'Prebuild configuration': '預先建置設定',
     'Set up prebuild': '設定預先建置',
     'There are no prebuilds configured for this repository': '此儲存庫尚未設定預先建置',
@@ -26,6 +28,7 @@ export default {
       '確定要刪除此預先建置設定嗎？執行中的工作流程可能會失敗，與此設定關聯的範本也會一併刪除。',
 
     // 新建 / 编辑
+    'Codespaces New Prebuild Configuration': '新增程式碼空間預先建置設定',
     '/ New prebuild configuration': '/ 新增預先建置設定',
     '/ Edit configuration': '/ 編輯設定',
     'Prebuilds consume storage space that will incur a billable charge. Learn more about': '預先建置會佔用儲存空間並產生費用。瞭解',
@@ -40,13 +43,18 @@ export default {
     // 原文只写 Actions 而指整个产品，补 GitHub 前缀
     'You can specify how often to prebuild your codespace based on changes to your repository or a schedule to manage Actions usage.':
       '你可以根據儲存庫變更或排程指定預先建置程式碼空間的頻率，以管理 GitHub 動作使用量。',
+    'Choose when prebuilds run based on changes to your repository or a schedule to manage Actions usage.':
+      '根據儲存庫變更或排程選擇執行預先建置的時間，以管理 GitHub 動作使用量。',
     'Learn about prebuild triggers': '瞭解預先建置觸發條件',
     'Every push': '每次推送',
     'Your codespace will prebuild on every push to this branch': '你的程式碼空間會在每次推送到此分支時預先建置',
+    'A prebuild will run on every push to this branch': '每次推送到此分支時執行預先建置',
     'Configuration change': '設定變更',
     'Your codespace will prebuild when a change is detected on the devcontainer.json and associated configuration files':
       '你的程式碼空間會在偵測到 devcontainer.json 和相關設定檔有變更時預先建置',
+    'A prebuild will run when a change is detected in the prebuild configuration': '偵測到預先建置設定有變更時執行預先建置',
     'Your codespace will prebuild on a schedule': '你的程式碼空間會依排程預先建置',
+    'Prebuilds will run on a schedule': '依排程執行預先建置',
     'Every day': '每天',
     'Region availability': '區域可用性',
     'Reduce prebuild availability to only specific regions': '僅在特定區域提供預先建置',
@@ -95,7 +103,8 @@ export default {
     Saturday: '星期六',
     versions: '個版本',
     'Find a branch': '尋找分支',
-    'Select branch': '選擇分支'
+    'Select branch': '選擇分支',
+    "Branch can't be blank": '分支不能為空白'
   },
   regexp: [
     // 范本历史记录：保留的版本数

@@ -6,6 +6,15 @@ const SCAN_NAME: Readonly<Record<string, string>> = {
   'deep scan': '深度掃描'
 }
 
+/** Trivy 標準結果六行中的嚴重性；規則技術標籤不查此表。 */
+const TRIVY_SEVERITY: Readonly<Record<string, string>> = {
+  UNKNOWN: '未知',
+  LOW: '低',
+  MEDIUM: '中',
+  HIGH: '高',
+  CRITICAL: '重大'
+}
+
 /**
  * 代码扫描：列表（筛选、空状态、提示、工具按钮、AI 扫描）、工具状态页、
  * 警报详情（React 局部组件）、受影响分支、开发区、自动修复。
@@ -23,6 +32,7 @@ export default {
     'Add tool': '新增工具',
     'Configure scanning tool': '設定掃描工具',
     'Tool status': '工具狀態',
+    'Code scanning tool status': '程式碼掃描工具狀態',
     Tools: '工具',
     'All tools are working as expected': '所有工具都正常運作',
     'Sorry, something went wrong loading this data': '抱歉，載入此資料時發生錯誤',
@@ -42,6 +52,7 @@ export default {
     'No new code scanning alerts.': '沒有新的程式碼掃描警示。',
     'Keep up the good work!': '繼續保持！',
     'No code scanning alerts found.': '找不到程式碼掃描警示。',
+    'All alerts are resolved.': '所有警示皆已解決。',
     "We'll keep watching out for new ones.": '我們會持續留意新的警示。',
     'We’ll keep watching out for new ones.': '我們會持續留意新的警示。',
     'Detected by': '偵測工具',
@@ -68,6 +79,7 @@ export default {
     'filter by rule tag': '依規則標記篩選',
     'filter by severity': '依嚴重性篩選',
     'only show alerts in application code': '僅顯示應用程式碼中的警示',
+    'Only show alerts in application code': '僅顯示應用程式碼中的警示',
     'filter by closure reason': '依關閉原因篩選',
     'filter by file path (e.g. lib/crypto or *_test.js)': '依檔案路徑篩選（例如 lib/crypto 或 *_test.js）',
     'filter by language': '依語言篩選',
@@ -78,6 +90,17 @@ export default {
     'Filter by branch': '依分支篩選',
     'Filter by rule': '依規則篩選',
     'Filter rules': '篩選規則',
+    'Open alerts': '未解決的警示',
+    'Closed alerts': '已關閉的警示',
+    'All dismissed': '所有已消除',
+    'has no assignee': '沒有負責人',
+    'has no tracking links': '沒有追蹤連結',
+    'has an assignee': '有負責人',
+    'no tracking links': '沒有追蹤連結',
+    'has tracking links': '有追蹤連結',
+    'has a deployment': '有部署',
+    'No issues found': '找不到議題',
+    'Try changing your search term or selecting a different repository.': '請嘗試變更搜尋字詞或選擇其他儲存庫。',
 
     // 列表底部提示
     'You can run CodeQL locally from the command line.': '你可以從命令列在本機執行 CodeQL。',
@@ -93,6 +116,13 @@ export default {
 
     // 工具状态页
     'Scanned files': '已掃描的檔案',
+    'Loading scanned files information .': '正在載入已掃描檔案的資訊。',
+    'Loading scanned files information.': '正在載入已掃描檔案的資訊。',
+    'Loading scanned files information': '正在載入已掃描檔案的資訊',
+    'loading...': '正在載入...',
+    'View configuration': '查看設定',
+    'Toggle more details': '展開或收合詳細資訊',
+    'Query suite': '查詢套件',
     'Download language CSV report': '下載語言 CSV 報告',
     'Setup types': '設定類型',
     'Setup type': '設定類型',
@@ -289,10 +319,41 @@ export default {
     'Invalid item type': '無效的項目類型'
   },
   scoped: {
+    'in configuration': '位於設定',
+    'on branch': '位於分支',
+    'false positive': '誤報',
+    false_positive: '誤報',
+    security: '安全',
+    vulnerability: '漏洞',
+    correctness: '正確性',
+    // 前置短語後接分支連結；translateRaw 會保留原文結尾空格。
     // 其他区域也出现的同形文字，本区域内单独生效
     'Code Scanning': '程式碼掃描',
     // 严重性等级 Note 作「附註」
     Note: '附註',
+    // CodeQL 內建規則名稱與簡短說明；自訂掃描規則與任意結果內容不作通用翻譯。
+    'Unpinned tag for a non-immutable Action or reusable workflow': '非不可變動作或可重複使用的工作流程的標記未固定',
+    'Using a mutable tag or branch for an Action or reusable workflow can lead to executing untrusted code through a supply chain attack.':
+      '動作或可重複使用的工作流程使用可變標記或分支可能導致透過供應鏈攻擊執行不受信任的程式碼。',
+    'Application backup allowed': '允許應用程式備份',
+    'Backups are allowed in this Android application.': '此 Android 應用程式允許備份。',
+    'Remote property injection': '遠端屬性注入',
+    'Missing origin verification in handler': '處理常式缺少來源驗證',
+    'Missing origin verification in `postMessage` handler': '`postMessage` 處理常式缺少來源驗證',
+    'Postmessage handler has no origin check.': 'postMessage 處理常式未檢查訊息來源。',
+    'Improper Restriction of Operations within the Bounds of a Memory Buffe ...': '記憶體緩衝區邊界內操作限制不當',
+    'action functionality is already included by the runner: use gh release in a script step':
+      '執行器已包含此動作的功能：請在指令碼步驟中使用 gh release',
+    'glob: glob: Denial of Service (DoS) via incomplete traversal cancellation': 'glob: glob: 遍歷取消不完整導致阻斷服務 (DoS)',
+    'minimatch: minimatch: Denial of Service via crafted glob pattern expansion': 'minimatch: minimatch: 特製 glob 模式展開導致阻斷服務',
+    'Workflow does not contain permissions': '工作流程未宣告權限',
+    'Bad HTML filtering regexp': 'HTML 篩選正規表示式不當',
+    'Incomplete multi-character sanitization': '多字元淨化不完整',
+    'A property name to write to depends on a user-provided value.': '要寫入的屬性名稱取決於使用者提供的值。',
+    'A property name to write to depends on a': '要寫入的屬性名稱取決於',
+    'user-provided value': '使用者提供的值',
+    'is not supported by Copilot Autofix for CodeQL': '不受適用於 CodeQL 的 Copilot 自動修正支援',
+    'Uses Step': '使用步驟',
     Test: '測試',
     default: '預設',
     'at least': '至少',
@@ -305,10 +366,12 @@ export default {
     'View source': '查看原始碼',
     // 数据流路径：Source → Sink（sink 取图论的「匯點」）
     Source: '來源',
+    'Label: Source': '標籤：來源',
     Sink: '匯點',
     'Default setup': '預設設定',
     Configuration: '設定',
     Configurations: '設定',
+    Extensions: '擴充功能',
     'last scan': '上次掃描',
     // #12 opened <时间> merges into <分支>；整句见 inline，这里是整句未命中时的片段
     'merges into': '將合併到',
@@ -324,12 +387,50 @@ export default {
     "What's next?": '接下來要做什麼？',
     'What’s next?': '接下來要做什麼？',
     'Sorry, something went wrong': '抱歉，發生錯誤',
+    "Sorry, we couldn't find this file in the repository.": '抱歉，在此儲存庫中找不到此檔案。',
     'try again': '再試一次',
     Issue: '議題',
     // 「在 GitHub 桌面版中開啟」对话框里的链接文字；产品名按用户规定译出
     'GitHub Desktop': 'GitHub 桌面版'
   },
+  contextual: [
+    // CodeQL 產生的診斷卡片；不對自訂掃描輸出、建置記錄或設定識別碼作通用翻譯。
+    [
+      'toggle-message h4, toggle-message .cs-status-message',
+      {
+        'Low Java analysis quality': 'Java 分析品質偏低',
+        'Failed to extract dependency information from build tool tool Gradle': '從建置工具 Gradle 擷取相依性資訊失敗',
+        'Failed to extract dependency information from build tool Gradle': '從建置工具 Gradle 擷取相依性資訊失敗',
+        'Java analysis failed to extract a dependency graph from Gradle': 'Java 分析無法從 Gradle 擷取相依性圖',
+        "Java was extracted with build-mode set to 'none'": "Java 擷取時 build-mode 設為 'none'",
+        "Build tool(s) should have been able to provide a recommended classpath but the attempt failed. Extraction will continue, but external dependencies will be inferred from the Java package names used. Consider troubleshooting the build tool error or using a build mode other than 'none'.":
+          "建置工具本應能夠提供建議的類別路徑，但嘗試失敗。擷取將繼續，但會根據使用的 Java 套件名稱推斷外部相依性。建議排查建置工具錯誤，或使用 'none' 以外的建置模式。",
+        'Running the Gradle plugin': '執行 Gradle 外掛程式',
+        'failed. This means precise dependency information will be unavailable, and so dependencies will be guessed based on Java package names. Consider investigating why this plugin fails to run.':
+          '失敗。這表示無法取得精確的相依性資訊，因此將根據 Java 套件名稱推斷相依性。建議排查此外掛程式執行失敗的原因。',
+        "Java was extracted with build-mode set to 'none'. This means that all Java source in the working directory will be scanned, with build tools such as Maven and Gradle only contributing information about external dependencies.":
+          "Java 擷取時 build-mode 設為 'none'。這表示將掃描工作目錄中的所有 Java 原始碼，Maven 和 Gradle 等建置工具僅提供外部相依性資訊。",
+        'build modes': '建置模式',
+        '.': '。'
+      }
+    ],
+    // 兩個槽位由 GitHub 用 hidden 切換；分別譯出，避免中英文混用。
+    ['message-list [data-target="message-list.less"]', { less: '更少' }]
+  ],
   regexp: [
+    [/^Fixed in branch$/, '已修復於分支'],
+    // 程式碼掃描時間線會把檔案位置與固定連接詞放在同一個文字節點；保留檔案位置，只翻譯連接詞。
+    [/^(.+\.[^ ]+:\d+) on branch$/, '$1 位於分支'],
+    [/^Code scanning alert #([0-9]+)$/, '程式碼掃描警示 #$1'],
+    [/^Warnings detected in ([\d,]+) configurations?\.$/, '$1 個設定中偵測到警告。'],
+    [/^([\d,]+) warnings? and ([\d,]+) suggestions?$/, '$1 則警告和 $2 則建議'],
+    [/^([\d,]+) more$/, '另外 $1 項'],
+    // 僅比對 CodeQL 標準診斷的完整說明或行內程式碼前的原始片段；百分比隨掃描結果變動。
+    [
+      /^Scanning Java code completed successfully, but the scan encountered issues\. This may be caused by problems identifying dependencies or use of generated source code\. Some metrics of the database quality are: Percentage of calls with call target: (\d+(?:\.\d+)?) % \(threshold (\d+(?:\.\d+)?) %\)\. Percentage of expressions with known type: (\d+(?:\.\d+)?) % \(threshold (\d+(?:\.\d+)?) %\)\. Ideally these metrics should be above their thresholds\. Addressing these issues is advisable to avoid false-positives or missing results\. If they cannot be addressed, consider scanning Java using either the( autobuild or manual build modes\.)?$/,
+      (_, calls: string, callThreshold: string, expressions: string, expressionThreshold: string, tail: string | undefined) =>
+        `Java 程式碼掃描已成功完成，但掃描過程中遇到問題。這可能是相依性識別問題或使用產生的原始碼所致。資料庫品質指標如下：已解析呼叫目標的呼叫佔比：${calls} %（閾值 ${callThreshold} %）；已知型別的運算式佔比：${expressions} %（閾值 ${expressionThreshold} %）。理想情況下，這些指標應高於閾值。建議解決這些問題，以避免誤報或漏報。若無法解決，請考慮使用${tail ? ' autobuild 或 manual 建置模式。' : ''}`
+    ],
     // 受影响分支的修正位置：Fixed <时间> via pull request #12
     [/^via pull request #(\d+)$/, '透過拉取請求 #$1'],
     [/^via commit ([0-9a-f]{7,40})$/, '透過提交 $1'],
@@ -344,6 +445,8 @@ export default {
     [/^#(\d+) was closed$/, '#$1 已關閉'],
     [/^#(\d+) was merged into$/, '#$1 已合併到'],
     // 自动修正
+    [/^Rule ([\w./-]+) is not supported by Copilot Autofix for CodeQL$/, '適用於 CodeQL 的 Copilot 自動修正不支援規則 $1'],
+    [/^Rule ([\w./-]+)$/, '規則 $1'],
     [/^Commit autofix(?:es)? to (new )?branch$/, (_, isNew: string | undefined) => `將自動修正提交到${isNew ? '新' : ''}分支`],
     [/^Copilot failed to create a pull request\. (.+)\.$/, 'Copilot 無法建立拉取請求。$1。'],
     // 代理式自动修正横幅：Failed to create pull request: <错误信息>.
@@ -363,12 +466,41 @@ export default {
     [/^Scan started by ([\w-]+(?:\[bot\])?)$/, '由 $1 啟動掃描'],
     // 工具状态页：12/30 files scanned
     [/^([\d,]+)\/([\d,]+) files? scanned$/, '已掃描 $1/$2 個檔案'],
+    // CodeQL 的受控結果句型：步驟名稱、動作參考與 ref 都保留原文。
+    [/^Unpinned 3rd party Action '(.+)' step$/, '步驟「$1」使用了未固定的第三方動作'],
+    [/^uses '([^']+)' with ref '([^']+)', not a pinned commit hash$/, '使用的「$1」參考為「$2」，而非固定的提交雜湊'],
     // 代码路径：3 steps in src/index.js、Step 2
+    [/^([\d,]+) paths? available$/, '有 $1 條可用路徑'],
+    [/^([\d,]+) steps? in$/, '$1 個步驟位於'],
     [/^([\d,]+) steps? in (\S+)$/, '$2 中的 $1 個步驟'],
     [/^Step (\d+)$/, '步驟 $1']
   ],
   // 被元素拆开的整句（结构见 code-scanning-shared、code-scanning-development-section 组件源码）
   inline: [
+    // Trivy 的完整六行標準訊息；br 與公告連結均保留，不逐行泛化掃描器輸出。
+    [
+      /^Package: ([^ ]+)\{\}Installed Version: ([^ ]+)\{\}Vulnerability (CVE-[0-9]{4}-[0-9]+)\{\}Severity: (UNKNOWN|LOW|MEDIUM|HIGH|CRITICAL)\{\}Fixed Version: ([^ ]+)\{\}Link: \{\}$/,
+      (_, pkg: string, installed: string, cve: string, severity: string, fixed: string) =>
+        '套件：' +
+        pkg +
+        '{}已安裝版本：' +
+        installed +
+        '{}漏洞 ' +
+        cve +
+        '{}嚴重性：' +
+        TRIVY_SEVERITY[severity] +
+        '{}已修正版本：' +
+        fixed +
+        '{}連結：{}'
+    ],
+    // 規則 ID 與路徑檔案名稱是程式碼/連結槽位，保留原始節點與內容。
+    ['Rule {} is not supported by Copilot Autofix for CodeQL', '適用於 CodeQL 的 Copilot 自動修正不支援規則 {}'],
+    [/^([\d,]+) steps? in \{\}$/, '$1 個步驟位於 {}'],
+    ['A property name to write to depends on a {}.', '要寫入的屬性名稱取決於{}。'],
+    [
+      /^Unpinned 3rd party Action '(.+)' step \{\} uses '([^']+)' with ref '([^']+)', not a pinned commit hash$/,
+      '步驟「$1」使用的第三方動作「$2」參考為「$3」，而非固定的提交雜湊 {}'
+    ],
     // 开发区的拉取请求条目：#12 opened <relative-time> merges into <span>main</span>；拉取请求的 open 作「建立」，
     // merges into 指目标分支，作「並將合併到」；原文没有标点，译文不加；时间后接中文不加空格
     [/^#(\d+) opened \{\} merges into \{\}$/, '#$1 建立於 {}並將合併到 {}'],

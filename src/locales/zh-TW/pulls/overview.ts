@@ -51,6 +51,7 @@ export default {
     'No comments available': '沒有可用的留言',
     'No checks have been reported for this pull request yet.': '此拉取請求尚未回報任何檢查。',
     // 程式碼掃描摘要；計數由相鄰節點提供
+    'No new alerts in code changed by this pull request': '此拉取請求變更的程式碼中沒有新警示',
     'No new alerts in code changed by this pull request,': '此拉取請求變更的程式碼中沒有新警示，',
     'other unresolved': '項其他未解決警示',
     '(since this pull request was created)': '（自此拉取請求建立以來）',
@@ -67,6 +68,8 @@ export default {
     'Unresolved comments must be resolved': '必須解決所有未解決的留言',
     'Resolve all comments before merging.': '合併前請解決所有留言。',
     'Request another approving review before this can merge.': '需再請求一個核准審查才能合併。',
+    'Request another review before this can merge.': '合併前請再次請求審查。',
+    'No security issues detected': '未偵測到安全性問題',
     'Update your branch with the base branch before merging.': '合併前請以基底分支更新你的分支。',
     'Update your branch with the base branch when convenient.': '方便時請以基底分支更新你的分支。',
 
@@ -110,6 +113,14 @@ export default {
     'No new activity': '沒有新活動',
     'Gathering the council of rubber ducks...': '正在召集橡皮鴨顧問團...',
     'Gathering the council of rubber ducks…': '正在召集橡皮鴨顧問團…',
+    'Checking if your PR is in another castle...': '正在檢查你的 PR 是否在另一座城堡...',
+    'Checking if your PR is in another castle…': '正在檢查你的 PR 是否在另一座城堡…',
+    'Consulting the commit council...': '正在徵詢提交顧問團...',
+    'Consulting the commit council…': '正在徵詢提交顧問團…',
+    'Reticulating CI pipelines...': '正在整理 CI 管線...',
+    'Reticulating CI pipelines…': '正在整理 CI 管線…',
+    'One does not simply merge into main...': '合併到 main 可沒那麼簡單...',
+    'One does not simply merge into main…': '合併到 main 可沒那麼簡單…',
     'Checking whether that test is flaky or just dramatic..': '正在檢查這個測試是不穩定還是只是在鬧脾氣..',
     'Checking whether that test is flaky or just dramatic...': '正在檢查這個測試是不穩定還是只是在鬧脾氣...',
     'Checking whether that test is flaky or just dramatic…': '正在檢查這個測試是不穩定還是只是在鬧脾氣…',
@@ -153,6 +164,7 @@ export default {
     'Copilot couldn’t regenerate this summary. The previous summary is shown.': 'Copilot 無法重新產生此摘要。目前顯示的是先前的摘要。'
   },
   scoped: {
+    unresolved: '未解決',
     // 功能预览
     'Try Overview': '試用總覽',
     'Not now': '暫時不要',
@@ -232,7 +244,27 @@ export default {
     'Failed to load comments': '無法載入留言',
     'refresh the page': '重新整理頁面'
   },
+  contextual: [
+    // 僅翻譯通用狀態說明與使用者明確指定的 Cursor 檢查名稱，保留分隔符。
+    [
+      '[class*="titleDescription__"]',
+      {
+        '— Supply chain scan completed': '— 供應鏈掃描已完成',
+        '— Security review completed': '— 安全性審查已完成',
+        '— Waiting for status to be reported': '— 正在等待回報狀態',
+        '— No security issues detected': '— 未偵測到安全性問題',
+        '— No secrets detected ✅': '— 未偵測到機密 ✅',
+        '— All CLA requirements met.': '— 已滿足所有 CLA 要求。',
+        '— Cursor Security Agent: Security Reviewer': '— Cursor 安全性代理：安全性審查者'
+      }
+    ]
+  ],
   regexp: [
+    [/^last updated ([\d,]+) threads?$/, '最近更新了 $1 個討論串'],
+    [
+      /^([\d,]+) unresolved(?: comments?)?(?:\. (Collapse|Expand) comments)?$/,
+      (_, count, action) => `${count} 則未解決的留言${action ? `。${action === 'Collapse' ? '摺疊' : '展開'}留言` : ''}`
+    ],
     // 迷你合并状态
     [/^(\d+) of (\d+) approvals$/, '$1/$2 個核准'],
     [/^(\d+) of (\d+) required approvals received$/, '已取得 $1/$2 個必要的核准'],

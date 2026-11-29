@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMatcher, normalizeText, type Matcher } from '../../../src/core/matcher'
+import { detectPages } from '../../../src/core/page'
 import { createTranslator, type Translator } from '../../../src/core/translator'
 import commonUi from '../../../src/locales/zh-CN/common-ui'
 import { formatPeople } from '../../../src/locales/zh-CN/common-ui/comments'
@@ -916,6 +917,33 @@ describe('common-ui 正则词条', () => {
     expect(formatPeople('You, a, and 2 more')).toBe('你、a 以及其他 2 人')
     expect(formatPeople('小红 and 小明')).toBe('小红和小明')
     expect(formatPeople('José and Zoë')).toBe('José 和 Zoë')
+  })
+})
+
+describe('common-ui 静态词条', () => {
+  let translator: Translator | undefined
+
+  afterEach(() => {
+    translator?.stop()
+    translator = undefined
+    document.body.innerHTML = ''
+  })
+
+  it('翻译表单字段为空提示', () => {
+    expect(translate('Field can not be empty')).toBe('字段不能为空')
+    expect(createMatcher(zhTW).translate('Field can not be empty', ['common'])).toBe('欄位不可空白')
+  })
+
+  it('在议题模板表单的验证提示 DOM 中翻译字段错误', () => {
+    document.body.innerHTML = '<div class="form-control-validation">Field can not be empty</div>'
+    const templateUrl = new URL(
+      'https://github.com/maboloshi/github-chinese/issues/new?template=feature-request-%E6%8F%90%E4%BA%A4-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-.yml'
+    )
+    expect(detectPages(templateUrl)).toEqual(['common', 'repository', 'issues'])
+    translator = createTranslator({ matcher, host: window, resolvePages: () => detectPages(templateUrl) })
+    translator.start()
+
+    expect(document.querySelector('.form-control-validation')?.textContent).toBe('字段不能为空')
   })
 })
 

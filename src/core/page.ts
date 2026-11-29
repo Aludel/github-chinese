@@ -116,6 +116,7 @@ const REPO_SECTION: Readonly<Record<string, readonly PageKey[]>> = {
   wiki: ['wiki'],
   discussions: ['discussions'],
   security: ['security'],
+  insights: ['insights'],
   pulse: ['insights'],
   graphs: ['insights'],
   network: ['insights'],
@@ -277,6 +278,17 @@ function unique(keys: readonly PageKey[]): PageKey[] {
   return [...new Set(keys)]
 }
 
+/** Projects 的议题详情以查询参数打开；侧栏复用议题页组件，同时保留项目本身的词典。 */
+function withProjectPane(keys: PageKey[], parts: readonly string[], search: string | undefined): PageKey[] {
+  if (!keys.includes('projects') || parts[2] !== 'projects' || !/^[1-9]\d*$/.test(parts[3] ?? '')) return keys
+  // 只处理项目视图与图表上的项详情，不扩大到列表、模板或设置页。
+  const page = parts[4]
+  if (page !== undefined && page !== 'views' && page !== 'insights') return keys
+  const params = new URLSearchParams(search ?? '')
+  if (params.get('pane') !== 'issue' || !/^[\w.-]+\|[\w.-]+\|[1-9]\d*$/.test(params.get('issue') ?? '')) return keys
+  return unique([...keys, 'issues'])
+}
+
 /** 只取表自身的键：路径段可能是 constructor、__proto__ 等原型属性名 */
 function own<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
   return Object.hasOwn(table, key) ? table[key] : undefined
@@ -376,7 +388,7 @@ export function detectPages(url: UrlLike): PageKey[] {
   const [first = '', second, third = ''] = parts
 
   if (first === 'orgs' || first === 'organizations' || first === 'users') {
-    return unique(['common', ...detectOwnerScope(first, parts)])
+    return withProjectPane(unique(['common', ...detectOwnerScope(first, parts)]), parts, url.search)
   }
   if (first === 'enterprises') return unique(['common', ...(own(ENTERPRISE_SECTION, third) ?? [])])
   // 个人设置中与组织设置同一组件的页（计费、议题类型、议题字段）：叠加组织设置的词典（个人设置排在后面，同一原文以个人设置的译法为准）；
@@ -397,7 +409,7 @@ export function detectPages(url: UrlLike): PageKey[] {
   const subpage = own(REPO_SUBPAGE, `${third}/${parts[4] ?? ''}`)
   const keys: PageKey[] = ['common', 'repository', ...(subpage ?? own(REPO_SECTION, third) ?? [])]
   if (third === 'community' && COMMUNITY_FILES.has(parts[3] ?? '')) keys.push('code')
-  return unique(keys)
+  return withProjectPane(unique(keys), parts, url.search)
 }
 
 function decodeSegment(segment: string): string {
