@@ -9,6 +9,7 @@ import {
   type BridgeWindow
 } from '../../../src/core/turbo-bridge'
 import { DEFAULT_AUTO_LOAD_SCOPES } from '../../../src/shared/auto-load'
+import { DEFAULT_BILINGUAL_SCOPES } from '../../../src/shared/bilingual'
 import { DEFAULT_FRESHNESS_RANGES } from '../../../src/shared/freshness'
 import { $, settle, TEST_BUNDLE } from './helpers'
 
@@ -1643,6 +1644,9 @@ describe('与控制器一起：排除路径', () => {
       settings: {
         enabled: true,
         translation: true,
+        bilingual: false,
+        bilingualStyle: 'inline',
+        bilingualScopes: DEFAULT_BILINGUAL_SCOPES,
         translateTime: true,
         timeFormat: 'default',
         customTimeFormat: 'YYYY-MM-DD HH:mm',

@@ -1,5 +1,6 @@
 import { fakeBrowser } from 'wxt/testing/fake-browser'
 import { DEFAULT_AUTO_LOAD_SCOPES } from '../../../src/shared/auto-load'
+import { DEFAULT_BILINGUAL_SCOPES } from '../../../src/shared/bilingual'
 import {
   DEFAULT_SETTINGS,
   addExcludedPath,
@@ -169,6 +170,41 @@ describe('搜索净化', () => {
 
   it('屏蔽规则：过滤非字符串与空行，去掉首尾空白', () => {
     expect(sanitizeSearchBlockRules([' @octocat ', '', '  ', 3, null, 'vuejs/core'])).toEqual(['@octocat', 'vuejs/core'])
+  })
+})
+
+describe('双语对照', () => {
+  it('默认关闭，使用并排样式，范围默认全部；旧配置补齐默认值', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ bilingual: false, bilingualStyle: 'inline', bilingualScopes: DEFAULT_BILINGUAL_SCOPES })
+    expect(mergeSettings({ translation: true })).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('保留合法设置，范围丢弃未知项、去重并按固定顺序', () => {
+    expect(mergeSettings({ bilingual: true, bilingualStyle: 'brackets', bilingualScopes: ['other', 'pulls', 'unknown', 'pulls'] })).toEqual(
+      {
+        ...DEFAULT_SETTINGS,
+        bilingual: true,
+        bilingualStyle: 'brackets',
+        bilingualScopes: ['pulls', 'other']
+      }
+    )
+    expect(mergeSettings({ bilingualStyle: 'hover' }).bilingualStyle).toBe('hover')
+    expect(mergeSettings({ bilingualScopes: [] }).bilingualScopes).toEqual([])
+  })
+
+  it('类型不符、未知样式和非数组范围用默认值', () => {
+    expect(mergeSettings({ bilingual: 'yes', bilingualStyle: 'stacked', bilingualScopes: 'issues' })).toEqual(DEFAULT_SETTINGS)
+    expect(mergeSettings({ bilingual: 1, bilingualStyle: null, bilingualScopes: null })).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('存储更新与监听保留开关、样式和范围', async () => {
+    const callback = vi.fn()
+    const stop = watchSettings(callback)
+    const patch = { bilingual: true, bilingualStyle: 'hover', bilingualScopes: ['pulls'] } as const
+    const next = await updateSettings(patch)
+    expect(await getSettings()).toEqual({ ...DEFAULT_SETTINGS, ...patch })
+    expect(callback).toHaveBeenLastCalledWith(next, DEFAULT_SETTINGS)
+    stop()
   })
 })
 

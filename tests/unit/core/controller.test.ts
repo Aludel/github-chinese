@@ -4,6 +4,7 @@ import { createController, type Controller, type ResetReason } from '../../../sr
 import type { LocaleBundle } from '../../../src/core/types'
 import zhCnTime from '../../../src/locales/zh-CN/common-ui/time'
 import { DEFAULT_AUTO_LOAD_SCOPES } from '../../../src/shared/auto-load'
+import { DEFAULT_BILINGUAL_SCOPES } from '../../../src/shared/bilingual'
 import { DEFAULT_FRESHNESS_RANGES } from '../../../src/shared/freshness'
 import type { Settings } from '../../../src/shared/settings'
 import { $, settle, TEST_BUNDLE } from './helpers'
@@ -13,6 +14,9 @@ const HOME = '/vuejs/core/issues'
 const SETTINGS: Settings = {
   enabled: true,
   translation: true,
+  bilingual: false,
+  bilingualStyle: 'inline',
+  bilingualScopes: DEFAULT_BILINGUAL_SCOPES,
   translateTime: true,
   timeFormat: 'default',
   customTimeFormat: 'YYYY-MM-DD HH:mm',
@@ -168,6 +172,13 @@ describe('createController', () => {
     expect(c.translator.drainUntranslated()).toEqual([])
   })
 
+  it('双语开关、样式与范围传给引擎，创建与更新都生效', () => {
+    const c = create('<p>Issues</p>', { bilingual: true, bilingualStyle: 'brackets', bilingualScopes: ['issues'] })
+    expect(c.translator.features).toMatchObject({ bilingual: true, bilingualStyle: 'brackets', bilingualScopes: ['issues'] })
+    c.updateSettings({ ...SETTINGS, bilingual: true, bilingualStyle: 'hover', bilingualScopes: ['pulls'] })
+    expect(c.translator.features).toMatchObject({ bilingual: true, bilingualStyle: 'hover', bilingualScopes: ['pulls'] })
+  })
+
   it('自定义词条变化时重译', () => {
     const c = create('<p>Issues</p>', {}, { Issues: '问题' })
     expect($('p').textContent).toBe('问题')
@@ -278,6 +289,9 @@ describe('onReset（Turbo 缓存克隆体）', () => {
   it.each<[string, (c: Controller) => void]>([
     ['词条', c => c.updateCustomEntries({ Issues: '问题' })],
     ['时间本地化开关', c => c.updateSettings({ ...SETTINGS, enabled: false, translateTime: false })],
+    ['双语开关', c => c.updateSettings({ ...SETTINGS, enabled: false, bilingual: true })],
+    ['双语样式', c => c.updateSettings({ ...SETTINGS, enabled: false, bilingualStyle: 'brackets' })],
+    ['双语范围', c => c.updateSettings({ ...SETTINGS, enabled: false, bilingualScopes: ['pulls'] })],
     ['语言包', c => c.updateLocale([['common', { static: { Issues: '議題' } }]], 'zh-TW')]
   ])('停止翻译期间换了%s：恢复翻译、启动后补发一次', (_name, act) => {
     const c = create('<p>Issues</p>')
@@ -311,6 +325,9 @@ describe('onReset（Turbo 缓存克隆体）', () => {
     ['排除路径设置命中当前页', c => c.updateSettings({ ...SETTINGS, excludedPaths: ['/vuejs/core'] }), 'change'],
     ['词条有变化', c => c.updateCustomEntries({ Issues: '问题' }), 'change'],
     ['时间本地化开关变化', c => c.updateSettings({ ...SETTINGS, translateTime: false }), 'change'],
+    ['双语开关变化', c => c.updateSettings({ ...SETTINGS, bilingual: true }), 'change'],
+    ['双语样式变化', c => c.updateSettings({ ...SETTINGS, bilingualStyle: 'brackets' }), 'change'],
+    ['双语范围变化', c => c.updateSettings({ ...SETTINGS, bilingualScopes: ['pulls'] }), 'change'],
     ['dispose', c => c.dispose(), 'dispose']
   ])('翻译中%s：通知一次，带上原因', (_name, act, reason) => {
     const c = create('<p>Issues</p>')
@@ -351,6 +368,8 @@ describe('onReset（Turbo 缓存克隆体）', () => {
   it.each<[string, (c: Controller) => void]>([
     ['词条相同', c => c.updateCustomEntries({})],
     ['只改标题开关', c => c.updateSettings({ ...SETTINGS, translateTitle: false })],
+    ['双语范围内容相同', c => c.updateSettings({ ...SETTINGS, bilingualScopes: [...SETTINGS.bilingualScopes] })],
+    ['双语范围仅顺序变化', c => c.updateSettings({ ...SETTINGS, bilingualScopes: [...SETTINGS.bilingualScopes].reverse() })],
     [
       '页面类型变化',
       c => {
@@ -372,6 +391,18 @@ describe('onReset（Turbo 缓存克隆体）', () => {
     expect(onReset).not.toHaveBeenCalled()
     const d = create('<p>Issues</p>', { enabled: false })
     d.updateSettings({ ...SETTINGS })
+    expect(onReset).not.toHaveBeenCalled()
+  })
+
+  it('停用并同时改双语设置只通知一次；从未翻译时修改不通知', () => {
+    const c = create('<p>Issues</p>')
+    c.updateSettings({ ...SETTINGS, enabled: false, bilingual: true, bilingualStyle: 'brackets', bilingualScopes: ['issues'] })
+    expect(onReset.mock.calls).toEqual([['change']])
+    c.dispose()
+    onReset.mockClear()
+    const d = create('<p>Issues</p>', { enabled: false })
+    d.updateSettings({ ...SETTINGS, enabled: false, bilingual: true, bilingualStyle: 'hover', bilingualScopes: ['issues'] })
+    d.updateSettings({ ...SETTINGS, bilingual: true, bilingualStyle: 'hover', bilingualScopes: ['issues'] })
     expect(onReset).not.toHaveBeenCalled()
   })
 })

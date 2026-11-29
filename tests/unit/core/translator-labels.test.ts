@@ -630,6 +630,9 @@ describe('停用、换词典、切换语言、排除页面', () => {
     const settings: Settings = {
       enabled: true,
       translation: true,
+      bilingual: false,
+      bilingualStyle: 'inline',
+      bilingualScopes: ['repository', 'issues', 'pulls', 'security', 'settings', 'profile', 'search', 'other'],
       translateTime: true,
       timeFormat: 'default',
       customTimeFormat: 'YYYY-MM-DD HH:mm',

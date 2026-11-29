@@ -1,6 +1,7 @@
 import { storage } from 'wxt/utils/storage'
 import { sanitizeAccelerateSettings, type AccelerateSettings } from './accelerate-categories'
 import { DEFAULT_AUTO_LOAD_SCOPES, sanitizeAutoLoadScopes, type AutoLoadScope } from './auto-load'
+import { DEFAULT_BILINGUAL_SCOPES, isBilingualStyle, sanitizeBilingualScopes, type BilingualScope, type BilingualStyle } from './bilingual'
 import { DEFAULT_FRESHNESS_RANGES, sanitizeFreshnessRanges, type FreshnessRanges } from './freshness'
 import { isPageLocalePreference, isUiLanguagePreference, type PageLocalePreference, type UiLanguagePreference } from './locale'
 import { DEFAULT_NEW_TAB_SCOPES, sanitizeNewTabScopes, type NewTabScope } from './new-tab'
@@ -21,6 +22,12 @@ export interface Settings extends AccelerateSettings {
   readonly enabled: boolean
   /** 汉化：翻译页面的界面文字（时间本地化、翻译标题随之）；关闭时其他功能照常（见 isTranslationOn） */
   readonly translation: boolean
+  /** 双语对照：页面界面文字同时显示译文与原文，不影响属性、标签页标题与时间本地化 */
+  readonly bilingual: boolean
+  /** 双语对照的展示方式（见 shared/bilingual） */
+  readonly bilingualStyle: BilingualStyle
+  /** 双语对照的页面范围（见 shared/bilingual） */
+  readonly bilingualScopes: readonly BilingualScope[]
   /** 时间本地化：<relative-time> 等元素改用中文格式 */
   readonly translateTime: boolean
   /** 时间格式：default 为元素按翻译语言渲染；custom 按 customTimeFormat 显示具体时刻（见 shared/time-format） */
@@ -97,6 +104,9 @@ export type CustomEntries = Readonly<Record<string, string>>
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   translation: true,
+  bilingual: false,
+  bilingualStyle: 'inline',
+  bilingualScopes: DEFAULT_BILINGUAL_SCOPES,
   translateTime: true,
   timeFormat: 'default',
   customTimeFormat: DEFAULT_CUSTOM_TIME_FORMAT,
@@ -176,6 +186,9 @@ export function mergeSettings(stored: unknown): Settings {
   const merged: Settings = {
     enabled: pickBoolean('enabled', DEFAULT_SETTINGS.enabled),
     translation: pickBoolean('translation', DEFAULT_SETTINGS.translation),
+    bilingual: pickBoolean('bilingual', DEFAULT_SETTINGS.bilingual),
+    bilingualStyle: isBilingualStyle(value.bilingualStyle) ? value.bilingualStyle : DEFAULT_SETTINGS.bilingualStyle,
+    bilingualScopes: sanitizeBilingualScopes(value.bilingualScopes),
     translateTime: pickBoolean('translateTime', DEFAULT_SETTINGS.translateTime),
     timeFormat: isTimeFormatMode(value.timeFormat) ? value.timeFormat : DEFAULT_SETTINGS.timeFormat,
     customTimeFormat: sanitizeTimeFormat(value.customTimeFormat),

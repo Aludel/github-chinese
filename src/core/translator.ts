@@ -21,6 +21,8 @@
  * hour-cycle 取翻译语言的默认小时制（zh-TW 12 小时制，zh-CN 24 小时制）：元素没有 hour-cycle 时按浏览器默认语言取，
  * 与词典按翻译语言生成的时刻会不一致。
  */
+import { bilingualScopeOf, DEFAULT_BILINGUAL_SCOPES, type BilingualScope, type BilingualStyle } from '../shared/bilingual'
+import { createBilingualDisplay, type BilingualTextOptions } from './bilingual'
 import {
   CLASSIC_PREVIEW_SELECTOR,
   CODE_CONTAINER_SELECTORS,
@@ -83,6 +85,10 @@ import type { LabelPart, PageKey } from './types'
 import { createUntranslatedBuffer, isSensitivePath, type UntranslatedDelta } from './untranslated'
 
 export interface TranslatorFeatures {
+  /** 界面正文的中英对照；属性、时间、标签页标题仍按原有单语规则处理 */
+  readonly bilingual: boolean
+  readonly bilingualStyle: BilingualStyle
+  readonly bilingualScopes: readonly BilingualScope[]
   /** <relative-time> 等时间元素改用中文格式 */
   readonly translateTime: boolean
   /** 时间元素的自定义格式（见 shared/time-format）；空串时用元素按中文渲染的写法 */
@@ -374,6 +380,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
   /** 浏览器默认小时制：元素及祖先、<html> 都没有 hour-cycle 时元素按它渲染 */
   let browserHourCycle: string | undefined
   let features: TranslatorFeatures = {
+    bilingual: options.bilingual ?? false,
+    bilingualStyle: options.bilingualStyle ?? 'inline',
+    bilingualScopes: options.bilingualScopes ?? DEFAULT_BILINGUAL_SCOPES,
     translateTime: options.translateTime ?? true,
     timeFormat: options.timeFormat ?? '',
     translateTitle: options.translateTitle ?? true,
@@ -382,6 +391,15 @@ export function createTranslator(options: TranslatorOptions): Translator {
   let active = false
   let pages = resolvePages()
   let pagesKey = pages.join('|')
+  const bilingualHere = (): boolean => features.bilingual && features.bilingualScopes.includes(bilingualScopeOf(pages))
+  const bilingual = createBilingualDisplay({
+    doc,
+    records,
+    enabled: bilingualHere,
+    style: () => features.bilingualStyle
+  })
+  /** 对照展示前的单语译文：镜像属性仍写单语，不能把英文拼进表单属性 */
+  let translatedValues = new WeakMap<Text, string>()
   let lastHref = ''
   let ignore: IgnoreIndex = compileIgnoreIndex([], doc.createElement('div'))
   /** 依赖子节点、兄弟节点的忽略选择器（逗号连接）；没有时为空串 */
@@ -614,9 +632,17 @@ export function createTranslator(options: TranslatorOptions): Translator {
    * 只有空白的紧邻全角标点时置空（见 fit.ts）
    */
   function restoreSource(node: Text, source: string): void {
+    bilingual.forget(node)
+    translatedValues.delete(node)
     if (isHalfPunct(source) && isFullPunct(node.data) && records.ownText(node)) return
     const desired = SPACE_ONLY_RE.test(source) ? fitting.space(node, source) : source
     if (node.data !== desired || records.hasText(node)) records.writeText(node, source, desired)
+  }
+
+  /** 只装饰词典命中的正文，原文记录始终使用节点自己的真实原文 */
+  function writeTranslation(node: Text, source: string, translated: string, options?: BilingualTextOptions): void {
+    translatedValues.set(node, translated)
+    records.writeText(node, source, fitting.fit(node, bilingual.format(node, options?.hoverSource ?? source, translated, options)))
   }
 
   /** 按已取得的原文处理单个文本节点；collect 为 false 时不记未翻译 */
@@ -624,7 +650,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     if (source === CONTESTED) return
     const translated = translateNode(node, source)
     if (translated !== undefined) {
-      records.writeText(node, source, fitting.fit(node, translated))
+      writeTranslation(node, source, translated)
       return
     }
     restoreSource(node, source)
@@ -635,11 +661,20 @@ export function createTranslator(options: TranslatorOptions): Translator {
    * 整体匹配：原文都已取得、有意义的文字不少于两段且拼接后命中时，译文写入第一个节点、其余置空，返回 true；
    * 否则不写入
    */
-  function applyJoined(nodes: readonly Text[], sources: readonly (string | Contested)[]): boolean {
+  function applyJoined(nodes: readonly Text[], sources: readonly (string | Contested)[], region?: Element): boolean {
     if (sources.includes(CONTESTED) || meaningfulCount(sources as string[]) < 2) return false
-    const translated = translate((sources as string[]).join(''))
+    const source = (sources as string[]).join('')
+    const translated = translate(source)
     if (translated === undefined) return false
-    nodes.forEach((node, i) => records.writeText(node, sources[i] as string, i === 0 ? fitting.fit(node, translated) : ''))
+    nodes.forEach((node, i) => {
+      if (i === 0) {
+        writeTranslation(node, sources[i] as string, translated, { hoverSource: source, host: region })
+      } else {
+        bilingual.forget(node)
+        translatedValues.set(node, '')
+        records.writeText(node, sources[i] as string, '')
+      }
+    })
     return true
   }
 
@@ -664,7 +699,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
         restoreSource(node, source)
         misses.push([node, source])
       } else {
-        records.writeText(node, source, fitting.fit(node, translated))
+        writeTranslation(node, source, translated)
         hits++
       }
     })
@@ -678,7 +713,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
     records,
     textSource: sourceOf,
     translate,
-    fit: (node, translated) => fitting.fit(node, translated),
+    writeTranslation,
+    sourceTextOf,
     applyRun,
     noteRunMiss,
     translateInline: key => matcher.translateInline(key, pages),
@@ -742,7 +778,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     let merged = mergedRegions.get(region)
     if (merged !== undefined) return merged
     const texts = mergeTexts(region)
-    merged = texts !== undefined && applyJoined(texts, texts.map(sourceOf))
+    merged = texts !== undefined && applyJoined(texts, texts.map(sourceOf), region)
     mergedRegions.set(region, merged)
     if (merged) {
       mergedOnce.add(region)
@@ -848,7 +884,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       sources.push(source)
     }
     const textSource = normalizeText(sources.join(''))
-    const shown = normalizeText(texts.map(node => node.data).join(''))
+    const shown = normalizeText(texts.map(node => (records.ownText(node) ? (translatedValues.get(node) ?? node.data) : node.data)).join(''))
     for (const name of MIRROR_ATTRIBUTES) {
       const current = element.getAttribute(name)
       if (current === null) continue
@@ -969,7 +1005,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
       else if (tracksInputValue(element)) syncInputValue(element)
     }
     if (mirrored && mirrorPending && isMirrorElement(element)) mirrorPending.push(element)
-    return SKIP_TAGS.has(localName) && !isReleasedTag(element) ? FILTER_REJECT : FILTER_ACCEPT
+    if (SKIP_TAGS.has(localName) && !isReleasedTag(element)) return FILTER_REJECT
+    // 整句可能从链接槽位开始：先判定宿主，槽位内的译文才会继承整句的悬停方式。
+    if (bilingualHere()) inline.rejudge(element)
+    return FILTER_ACCEPT
   }
 
   /**
@@ -1107,8 +1146,11 @@ export function createTranslator(options: TranslatorOptions): Translator {
     restoreElement(root)
     const walker = doc.createTreeWalker(root, SHOW_ELEMENT | SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node.nodeType === TEXT_NODE) records.restoreText(node as Text)
-      else restoreElement(node as Element)
+      if (node.nodeType === TEXT_NODE) {
+        bilingual.forget(node as Text)
+        translatedValues.delete(node as Text)
+        records.restoreText(node as Text)
+      } else restoreElement(node as Element)
     }
   }
 
@@ -1572,7 +1614,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
     const translated = matcher.translateLabel(source, part)
     if (translated === undefined) restoreSource(node, source)
-    else records.writeText(node, source, fitting.fit(node, translated))
+    else writeTranslation(node, source, translated)
   }
 
   /**
@@ -1774,6 +1816,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
   // ---------- 状态切换 ----------
 
   function retranslate(): void {
+    bilingual.reset()
     walkDocument('retranslate')
     syncTitle()
   }
@@ -1848,6 +1891,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       pagesKey = pages.join('|')
       compileIgnore()
       timeText.attach()
+      bilingual.attach()
       walkDocument('translate')
       syncTitle()
       observer = new host.MutationObserver(onMutations)
@@ -1864,9 +1908,11 @@ export function createTranslator(options: TranslatorOptions): Translator {
       doc.removeEventListener('DOMContentLoaded', restoreParsed)
       doc.defaultView?.removeEventListener('click', onPickedClick)
       timeText.detach()
+      bilingual.detach()
       const root = doc.documentElement
       if (root) restoreSubtree(root)
       records.clear()
+      translatedValues = new WeakMap()
       inline.reset()
       fitting.reset()
       mergedOnce = new WeakSet()
@@ -1892,6 +1938,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
       const previous = features
       features = { ...features, ...next }
       if (!active) return
+      if (
+        previous.bilingual !== features.bilingual ||
+        previous.bilingualStyle !== features.bilingualStyle ||
+        previous.bilingualScopes.join('|') !== features.bilingualScopes.join('|')
+      ) {
+        retranslate()
+      }
       const timeFormatChanged = features.translateTime && previous.timeFormat !== features.timeFormat
       if (previous.translateTime !== features.translateTime || timeFormatChanged) processAllTime()
       if (previous.translateTitle !== features.translateTitle) syncTitle()

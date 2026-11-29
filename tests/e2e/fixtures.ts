@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test as base, chromium, expect, type BrowserContext, type Locator, type Page, type Worker } from '@playwright/test'
 import { DEFAULT_AUTO_LOAD_SCOPES } from '../../src/shared/auto-load'
+import { DEFAULT_BILINGUAL_SCOPES } from '../../src/shared/bilingual'
 import { DEFAULT_FRESHNESS_RANGES } from '../../src/shared/freshness'
 import type { CustomEntries, Settings } from '../../src/shared/settings'
 
@@ -38,6 +39,9 @@ export const FIXTURE_URL = {
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
   translation: true,
+  bilingual: false,
+  bilingualStyle: 'inline',
+  bilingualScopes: DEFAULT_BILINGUAL_SCOPES,
   translateTime: true,
   timeFormat: 'default',
   customTimeFormat: 'YYYY-MM-DD HH:mm',

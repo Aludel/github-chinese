@@ -42,9 +42,10 @@
     readonly help?: MessageKey
   }
 
-  /** 总开关在弹出页顶部，这里不重复；时间本地化、翻译标题随汉化 */
+  /** 总开关在弹出页顶部，这里不重复；中英对照、时间本地化、翻译标题随汉化 */
   const OPTIONS: readonly ToggleOption[] = [
     { key: 'translation', label: 'translation' },
+    { key: 'bilingual', label: 'bilingual', requires: 'translation' },
     { key: 'translateTime', label: 'translateTime', requires: 'translation' },
     { key: 'translateTitle', label: 'translateTitle', requires: 'translation' },
     { key: 'accelerate', label: 'accelerate' },

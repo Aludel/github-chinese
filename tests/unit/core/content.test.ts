@@ -15,6 +15,7 @@ import {
   type BridgeWindow
 } from '../../../src/core/turbo-bridge'
 import { DEFAULT_AUTO_LOAD_SCOPES } from '../../../src/shared/auto-load'
+import { DEFAULT_BILINGUAL_SCOPES } from '../../../src/shared/bilingual'
 import { BUILTIN_BLOCK_RULES } from '../../../src/shared/search-block-builtin'
 import { $, settle, TEST_BUNDLE } from './helpers'
 
@@ -24,6 +25,10 @@ const state = vi.hoisted(() => ({
   settings: {
     enabled: true,
     translation: true,
+    bilingual: false,
+    bilingualStyle: 'inline' as string,
+    // 每个用例前重置为默认（见下方 beforeEach）
+    bilingualScopes: [] as readonly string[],
     translateTime: true,
     translateTitle: true,
     excludedPaths: [] as readonly string[],
@@ -279,6 +284,9 @@ beforeEach(() => {
     ...state.settings,
     enabled: true,
     translation: true,
+    bilingual: false,
+    bilingualStyle: 'inline',
+    bilingualScopes: DEFAULT_BILINGUAL_SCOPES,
     excludedPaths: [],
     language: 'auto',
     uiLanguage: 'auto',
@@ -1231,6 +1239,28 @@ describe('重置事件与实例标记', () => {
     }
   })
 
+  it('双语配置经设置监听实时应用并派发重置事件；属性和标题保持单语', async () => {
+    document.body.innerHTML = '<p aria-label="Issues">Issues</p>'
+    const definition = await load()
+    context = createContext()
+    const events = captureResets()
+    await definition.main(context as never)
+    let next = { ...state.settings, bilingual: true, bilingualScopes: ['issues'] }
+    state.settingsListener!(next)
+    expect($('p').textContent).toBe('Issues 议题')
+    expect($('p').getAttribute('aria-label')).toBe('议题')
+    expect(document.title).toBe('议题 · vuejs/core')
+    next = { ...next, bilingualStyle: 'brackets' }
+    state.settingsListener!(next)
+    expect($('p').textContent).toBe('议题（Issues）')
+    next = { ...next, bilingualScopes: ['pulls'] }
+    state.settingsListener!(next)
+    expect($('p').textContent).toBe('议题')
+    expect(events).toEqual(['reset', 'reset', 'reset'])
+    state.settingsListener!({ ...next, bilingualScopes: [...next.bilingualScopes] })
+    expect(events).toEqual(['reset', 'reset', 'reset'])
+  })
+
   it('翻译中在 <html> 上留本实例的标记：停用后移除，启用后写回，失效后移除', async () => {
     const definition = await load()
     context = createContext()
@@ -1305,7 +1335,10 @@ describe('重置事件与实例标记', () => {
 
   it.each<[string, () => Promise<void>]>([
     ['改自定义词条', () => changeEntries({ Issues: '问题' })],
-    ['改时间本地化开关', async () => state.settingsListener!({ ...state.settings, translateTime: false })]
+    ['改时间本地化开关', async () => state.settingsListener!({ ...state.settings, translateTime: false })],
+    ['改双语开关', async () => state.settingsListener!({ ...state.settings, bilingual: true })],
+    ['改双语样式', async () => state.settingsListener!({ ...state.settings, bilingualStyle: 'brackets' })],
+    ['改双语范围', async () => state.settingsListener!({ ...state.settings, bilingualScopes: ['issues'] })]
   ])('有已失效实例的标记：%s时同样强制重新访问，保留本实例的标记', async (_name, act) => {
     document.documentElement.setAttribute(`${INSTANCE_MARK_PREFIX}stale`, '')
     const definition = await load()
