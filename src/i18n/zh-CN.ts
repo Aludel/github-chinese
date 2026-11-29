@@ -294,6 +294,13 @@ const zhCN = {
 
   about: '关于',
   githubRepository: 'GitHub',
+  sponsorAuthor: '赞助作者',
+  donateAuthor: '打赏作者',
+  donateTitle: '打赏作者',
+  donateMessage: '感谢你支持 GitHub 中文化，请选择支付方式并扫描对应二维码打赏作者。',
+  donateQQ: 'QQ 支付',
+  donateAlipay: '支付宝',
+  donateWeChat: '微信支付',
 
   badgeOff: '关'
 }

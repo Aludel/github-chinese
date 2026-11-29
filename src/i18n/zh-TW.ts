@@ -296,6 +296,13 @@ export default {
 
   about: '關於',
   githubRepository: 'GitHub',
+  sponsorAuthor: '贊助作者',
+  donateAuthor: '打賞作者',
+  donateTitle: '打賞作者',
+  donateMessage: '感謝你支持 GitHub 中文化，請選擇付款方式並掃描對應 QR Code 打賞作者。',
+  donateQQ: 'QQ 支付',
+  donateAlipay: '支付寶',
+  donateWeChat: '微信支付',
 
   badgeOff: '關'
 } satisfies Messages

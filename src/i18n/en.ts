@@ -296,6 +296,13 @@ export default {
 
   about: 'About',
   githubRepository: 'GitHub repository',
+  sponsorAuthor: 'Sponsor the author',
+  donateAuthor: 'Donate to the author',
+  donateTitle: 'Donate to the author',
+  donateMessage: 'Thank you for supporting GitHub Chinese. Choose a payment method and scan its QR code to donate.',
+  donateQQ: 'QQ Pay',
+  donateAlipay: 'Alipay',
+  donateWeChat: 'WeChat Pay',
 
   badgeOff: 'OFF'
 } satisfies Messages

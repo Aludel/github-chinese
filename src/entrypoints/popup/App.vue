@@ -66,6 +66,7 @@
 
     <footer class="popup-footer">
       <UiButton size="sm" @click="openOptions">{{ t('settings') }}</UiButton>
+      <UiButton size="sm" data-test="sponsor-author" @click="donateOpen = true">{{ t('sponsorAuthor') }}</UiButton>
       <UpdateCheckButton />
       <UiButton v-if="tab" size="sm" :disabled="!canToggleExcluded" @click="toggleExcluded">
         {{ excluded ? t('includePage') : t('excludePage') }}
@@ -92,11 +93,13 @@
     </footer>
 
     <ToastHost />
+    <DonateDialog v-model:open="donateOpen" />
   </main>
 </template>
 
 <script setup lang="ts">
-  import { computed } from 'vue'
+  import { computed, ref } from 'vue'
+  import DonateDialog from '../../components/DonateDialog.vue'
   import ToastHost from '../../components/ToastHost.vue'
   import UiButton from '../../components/ui/UiButton.vue'
   import UiSwitch from '../../components/ui/UiSwitch.vue'
@@ -115,6 +118,7 @@
   useUiPreferencesSync()
   provideUpdateCheck()
   const { t } = useI18n()
+  const donateOpen = ref(false)
 
   const {
     version,

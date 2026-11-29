@@ -316,7 +316,7 @@ describe.skipIf(!App)('弹出页组件', () => {
   })
 
   describe('布局', () => {
-    it('依次为标题栏、当前页（总开关、状态）、常规、语言、页脚（设置、检查更新、排除此页、GitHub），最后是顶部提示的区域', async () => {
+    it('依次为标题栏、当前页（总开关、状态）、常规、语言、页脚（设置、赞助作者、检查更新、排除此页、GitHub），最后是顶部提示的区域', async () => {
       await openTab(`${REPO_URL}/issues`)
       mockContent(contentWith())
       const wrapper = await render()
@@ -324,7 +324,7 @@ describe.skipIf(!App)('弹出页组件', () => {
       const general = section(wrapper, '常规').element
       const language = section(wrapper, '语言').element
       const footer = wrapper.get('footer')
-      expect(children.map(item => item.tagName)).toEqual(['HEADER', 'SECTION', 'SECTION', 'SECTION', 'FOOTER', 'DIV'])
+      expect(children.map(item => item.tagName)).toEqual(['HEADER', 'SECTION', 'SECTION', 'SECTION', 'FOOTER', 'DIV', 'DIALOG'])
       expect(children[5]?.getAttribute('aria-live')).toBe('polite')
       expect(toastTexts(wrapper)).toEqual([])
       // 总开关在状态行之前，同在第一个分区
@@ -338,10 +338,28 @@ describe.skipIf(!App)('弹出页组件', () => {
       expect(children.indexOf(language)).toBe(3)
       expect(footer.findAll('button, a').map(item => item.attributes('aria-label') ?? item.text())).toEqual([
         '设置',
+        '赞助作者',
         '检查更新',
         '排除此页',
         'GitHub'
       ])
+    })
+
+    it('页脚的赞助作者按钮位于检查更新左侧并打开打赏弹窗', async () => {
+      mockContent(contentWith())
+      const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal')
+      const wrapper = await render()
+      const sponsorButton = wrapper.get('[data-test="sponsor-author"]')
+      const updateButton = wrapper.get('[data-test="check-update"]')
+      expect(sponsorButton.element.nextElementSibling).toBe(updateButton.element)
+
+      const dialog = wrapper.get('[data-test="donate-dialog"]')
+      expect((dialog.element as HTMLDialogElement).open).toBe(false)
+      await sponsorButton.trigger('click')
+      await settle()
+      expect(showModal).toHaveBeenCalledOnce()
+      expect((dialog.element as HTMLDialogElement).open).toBe(true)
+      expect(dialog.findAll('[data-test="donate-image"]')).toHaveLength(3)
     })
 
     it('页脚右侧的 GitHub 图标：在新标签页打开扩展的存储库', async () => {
@@ -412,7 +430,7 @@ describe.skipIf(!App)('弹出页组件', () => {
       await button(wrapper, action).trigger('click')
       await settle()
       const children = [...wrapper.element.children]
-      expect(children.map(item => item.tagName)).toEqual(['HEADER', 'SECTION', 'SECTION', 'SECTION', 'FOOTER', 'DIV'])
+      expect(children.map(item => item.tagName)).toEqual(['HEADER', 'SECTION', 'SECTION', 'SECTION', 'FOOTER', 'DIV', 'DIALOG'])
       expect(toastTexts(wrapper)).toEqual([message])
       expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     })
