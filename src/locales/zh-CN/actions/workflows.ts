@@ -84,6 +84,11 @@ function refreshInterval(label: string): string {
 
 export default {
   static: {
+    'Showing all updates from Dependabot. Learn about Dependabot updates.': '显示 Dependabot 的所有更新。了解 Dependabot 更新。',
+    'Showing all updates from Dependabot.': '显示 Dependabot 的所有更新。',
+    'Learn about Dependabot updates.': '了解 Dependabot 更新。',
+    'Showing all updates from Dependabot. Learn about': '显示 Dependabot 的所有更新。了解',
+    'Dependabot updates.': 'Dependabot 更新。',
     // 侧栏
     'Show more workflows...': '显示更多工作流...',
     'Show more workflows…': '显示更多工作流…',
@@ -409,6 +414,12 @@ export default {
     'Talk to us': '联系我们'
   },
 
+  contextual: [
+    [
+      'a[href$="/actions/workflows/dependabot/dependabot-updates"] [data-sidebar-collapse-content], body:has(a[aria-current="page"][href$="/actions/workflows/dependabot/dependabot-updates"]) :is([data-component="PH_Title"], [class*="MainContent__"] strong)',
+      { 'Dependabot Updates': 'Dependabot 更新' }
+    ]
+  ],
   regexp: [
     // 运行条目的无障碍名称
     [

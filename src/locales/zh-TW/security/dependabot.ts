@@ -86,6 +86,14 @@ export default {
     'Search Dependabot alerts': '搜尋 Dependabot 警示',
     'Search or filter alerts': '搜尋或篩選警示',
     'No open alerts': '沒有未解決的警示',
+    'No closed alerts': '沒有已關閉的警示',
+    'There are no closed Dependabot alerts for this repository.': '此儲存庫沒有已關閉的 Dependabot 警示。',
+    'There are no open Malware alerts for this repository.': '此儲存庫沒有未解決的惡意軟體警示。',
+    'There are no closed Malware alerts for this repository.': '此儲存庫沒有已關閉的惡意軟體警示。',
+    'Dependabot could not run Bun to update your dependencies due to a configuration error':
+      'Dependabot 因設定錯誤而無法執行 Bun 更新相依性',
+    'Please review your Bun setup. Dependabot encountered the following error when running it:':
+      '請檢查 Bun 設定。Dependabot 執行 Bun 時遇到下列錯誤：',
     'There are no open Dependabot alerts for this repository.': '此儲存庫沒有未解決的 Dependabot 警示。',
     Manifest: '資訊清單',
     'Manifest path': '資訊清單路徑',

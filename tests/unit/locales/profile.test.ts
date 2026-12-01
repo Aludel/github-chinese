@@ -578,6 +578,7 @@ describe('profile 静态词条', () => {
 
 describe('profile 页面词条', () => {
   it.each([
+    ['Built by', '构建者'],
     ['Less', '较少'],
     ['January', '1月'],
     ['Jan', '1月'],

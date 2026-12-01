@@ -60,6 +60,7 @@ export default {
     // 概述页活动筛选器标题和辅助标签含有完整时间范围
     'Activity (since this pull request was created)': '活动（自拉取请求创建以来）',
     'Activity (since you last interacted)': '活动（自你上次互动以来）',
+    'Activity (since marked ready for review)': '活动（自标记为可供审查以来）',
     'Filter activity: Since this pull request was created': '筛选活动：自拉取请求创建以来',
     'Filter activity: Since you last interacted': '筛选活动：自你上次交互以来',
     // 连接两个分句的 - 译作——
@@ -165,6 +166,34 @@ export default {
     'Copilot couldn’t regenerate this summary. The previous summary is shown.': 'Copilot 无法重新生成此摘要。显示的是之前的摘要。'
   },
   scoped: {
+    'since your last review': '自你上次审查以来',
+    'Activity (since your last review)': '活动（自你上次审查以来）',
+    'Searching for the missing semicolon...': '正在寻找丢失的分号...',
+    'Searching for the missing semicolon…': '正在寻找丢失的分号…',
+    "These are not the commits you're looking for...": '这些不是你要找的提交...',
+    'These are not the commits you’re looking for...': '这些不是你要找的提交...',
+    "These are not the commits you're looking for…": '这些不是你要找的提交…',
+    'These are not the commits you’re looking for…': '这些不是你要找的提交…',
+    'Reading between the diffs...': '正在细读差异...',
+    'Reading between the diffs…': '正在细读差异…',
+    'Asking git log --oneline for the meaning of life...': '正在向 git log --oneline 询问生命的意义...',
+    'Asking git log --oneline for the meaning of life…': '正在向 git log --oneline 询问生命的意义…',
+    '(actions)': '（操作）',
+    '(pull_request)': '（拉取请求）',
+    'No findings': '未发现问题',
+    'There are no findings for this pull request': '此拉取请求未发现问题',
+    'No findings need your attention': '没有需要你关注的问题',
+    'There are no higher-severity findings for this pull request.': '此拉取请求中没有较高严重性的问题。',
+    'View other findings': '查看其他问题',
+    'Lower-severity': '较低严重性',
+    'Agentic Commands': '智能体命令',
+    'PR Specification Reviewer': 'PR 规范审查者',
+    'This finding has been addressed': '此发现已处理',
+    "This finding won't be addressed": '不会处理此发现',
+    'This finding is incorrect or unhelpful': '此发现不正确或没有帮助',
+    'May degrade maintainability or performance': '可能降低可维护性或性能',
+    'Not ready to approve': '尚不能批准',
+    'Block author': '阻止作者',
     unresolved: '未解决',
     // 功能预览
     'Try Overview': '试用概述',
@@ -250,6 +279,7 @@ export default {
     [
       '[class*="titleDescription__"]',
       {
+        '— No new alerts in code changed by this pull request': '— 此拉取请求更改的代码中没有新警报',
         '— Supply chain scan completed': '— 供应链扫描已完成',
         '— Security review completed': '— 安全审查已完成',
         '— Waiting for status to be reported': '— 正在等待状态上报',
@@ -261,12 +291,15 @@ export default {
     ]
   ],
   regexp: [
+    // GitHub 的活动加载提示存在直引号与弯引号变体，按完整固定句匹配。
+    [/^Checking whether ["“”'‘’]works on my machine["“”'‘’] applies here(\.{2,3}|…)$/, '正在检查“在我机器上能运行”是否适用于此$1'],
     [/^last updated ([\d,]+) threads?$/, '最近更新了 $1 个线程'],
     [
-      /^([\d,]+) unresolved(?: comments?)?(?:\. (Collapse|Expand) comments)?$/,
+      /^([\d,]+) (?:unresolved(?: comments?)?|open comments?)(?:\. (Collapse|Expand) comments)?$/,
       (_, count, action) => `${count} 条未解决的评论${action ? `。${action === 'Collapse' ? '折叠' : '展开'}评论` : ''}`
     ],
     // 迷你合并状态
+    [/^\(([\d,]+) comments?\)$/, '（$1 条评论）'],
     [/^(\d+) of (\d+) approvals$/, '$1/$2 个批准'],
     [/^(\d+) of (\d+) required approvals received$/, '已获得 $1/$2 个必需的批准'],
     [/^(\d+) of (\d+) reviews approved$/, '$1/$2 个审查已批准'],

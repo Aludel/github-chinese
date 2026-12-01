@@ -40,7 +40,7 @@ const EXPLORE_TITLES: Readonly<Record<string, string>> = {
   Team: '团队',
   'The ReadME Project': 'The ReadME Project',
   'The ReadME Podcast': 'The ReadME Podcast',
-  Trending: '趋势',
+  Trending: '热门',
   'Feature Previews': '功能预览',
   'Code Search': '代码搜索',
   'GitHub Changelog': 'GitHub 更新日志',

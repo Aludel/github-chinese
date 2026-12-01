@@ -24,6 +24,12 @@ const TRIVY_SEVERITY: Readonly<Record<string, string>> = {
  */
 export default {
   static: {
+    "There aren't any code scanning alerts yet": '目前沒有程式碼掃描警示',
+    'There aren’t any code scanning alerts yet': '目前沒有程式碼掃描警示',
+    "As alerts are created, they'll appear here.": '建立的警示會顯示在這裡。',
+    'As alerts are created, they’ll appear here.': '建立的警示會顯示在這裡。',
+    'This snippet is too large to be displayed. This may be because it is minified.':
+      '此程式碼片段過大，無法顯示。可能是因為它經過了最小化處理。',
     // 列表与工具状态
     'Automatically detect vulnerabilities in your code.': '自動偵測程式碼中的漏洞。',
     // Configure tools … Learn more about <Code Scanning>（原文 tools 与 to keep 之间没有逗号，译文不加）
@@ -326,6 +332,7 @@ export default {
     security: '安全',
     vulnerability: '漏洞',
     correctness: '正確性',
+    actions: '動作',
     // 前置短語後接分支連結；translateRaw 會保留原文結尾空格。
     // 其他区域也出现的同形文字，本区域内单独生效
     'Code Scanning': '程式碼掃描',
@@ -349,6 +356,13 @@ export default {
     'Workflow does not contain permissions': '工作流程未宣告權限',
     'Bad HTML filtering regexp': 'HTML 篩選正規表示式不當',
     'Incomplete multi-character sanitization': '多字元淨化不完整',
+    'Incomplete URL substring sanitization': 'URL 子字串淨化不完整',
+    'Replacement of a substring with itself': '將子字串取代為其本身',
+    'Incomplete regular expression for hostnames': '主機名稱正規表示式不完整',
+    'Incomplete string escaping or encoding': '字串逸出或編碼不完整',
+    'This string may still contain <script, which may cause an HTML element injection vulnerability.':
+      '此字串可能仍包含 <script，這可能導致 HTML 元素注入弱點。',
+    'This does not escape backslash characters in the input.': '這不會逸出輸入中的反斜線字元。',
     'A property name to write to depends on a user-provided value.': '要寫入的屬性名稱取決於使用者提供的值。',
     'A property name to write to depends on a': '要寫入的屬性名稱取決於',
     'user-provided value': '使用者提供的值',
@@ -394,6 +408,18 @@ export default {
     'GitHub Desktop': 'GitHub 桌面版'
   },
   contextual: [
+    [
+      '.cs-message',
+      {
+        'can be anywhere in the URL, and arbitrary hosts may come before or after it.':
+          '可能出現在 URL 中的任意位置，其前後可能包含任意主機名稱。',
+        "' can be anywhere in the URL, and arbitrary hosts may come before or after it.":
+          "' 可能出現在 URL 中的任意位置，其前後可能包含任意主機名稱。"
+      }
+    ],
+    // 同一卡片可能重複出現帶 details 位置彈窗的訊息，不可把彈窗內容合併至診斷句。
+    ['.cs-message', { 'This string, which is used as a regular expression': '此字串在' }],
+    ['.cs-message summary.code-scanning-related-location-summary', { here: '此處' }],
     // CodeQL 產生的診斷卡片；不對自訂掃描輸出、建置記錄或設定識別碼作通用翻譯。
     [
       'toggle-message h4, toggle-message .cs-status-message',
@@ -418,6 +444,16 @@ export default {
     ['message-list [data-target="message-list.less"]', { less: '更少' }]
   ],
   regexp: [
+    [
+      /^, has an unescaped '([^']+)' before '([^']+)', so it might match more hosts than expected\.$/,
+      '用作正規表示式，其中「$2」前的「$1」未經逸出，因此可能比預期匹配更多主機。'
+    ],
+    [/^This replaces '([^']*)' with itself\.$/, '這會將「$1」取代為其本身。'],
+    [/^This replaces only the first occurrence of "([^"]*)"\.$/, '這僅取代「$1」第一次出現的位置。'],
+    [
+      /^This string, which is used as a regular expression here, has an unescaped '([^']+)' before '([^']+)', so it might match more hosts than expected\.$/,
+      '此字串在此用作正規表示式，其中「$2」前的「$1」未經逸出，因此可能比預期匹配更多主機。'
+    ],
     [/^Fixed in branch$/, '已修復於分支'],
     // 程式碼掃描時間線會把檔案位置與固定連接詞放在同一個文字節點；保留檔案位置，只翻譯連接詞。
     [/^(.+\.[^ ]+:\d+) on branch$/, '$1 位於分支'],
@@ -477,6 +513,20 @@ export default {
   ],
   // 被元素拆开的整句（结构见 code-scanning-shared、code-scanning-development-section 组件源码）
   inline: [
+    [
+      "'{}' can be anywhere in the URL, and arbitrary hosts may come before or after it.",
+      '「{}」可能出現在 URL 中的任意位置，其前後可能包含任意主機名稱。'
+    ],
+    [
+      'This string may still contain {}, which may cause an HTML element injection vulnerability.',
+      '此字串可能仍包含 {}，這可能導致 HTML 元素注入弱點。'
+    ],
+    ['This replaces {} with itself.', '這會將 {} 取代為其本身。'],
+    ['This replaces only the first occurrence of {}.', '這僅取代 {} 第一次出現的位置。'],
+    [
+      'This string, which is used as a regular expression here, has an unescaped {} before {}, so it might match more hosts than expected.',
+      '此字串在此用作正規表示式，其中 {} 位於 {} 之前且未經逸出，因此可能比預期匹配更多主機。'
+    ],
     // Trivy 的完整六行標準訊息；br 與公告連結均保留，不逐行泛化掃描器輸出。
     [
       /^Package: ([^ ]+)\{\}Installed Version: ([^ ]+)\{\}Vulnerability (CVE-[0-9]{4}-[0-9]+)\{\}Severity: (UNKNOWN|LOW|MEDIUM|HIGH|CRITICAL)\{\}Fixed Version: ([^ ]+)\{\}Link: \{\}$/,

@@ -30,9 +30,17 @@ interface RegExpCase {
   readonly misses: readonly string[]
 }
 
-/** 按合并后的正则顺序排列（run → deployments → manage → new → workflows），每条正则至少一个正例、一个反例 */
+/** 按合并后的正则顺序排列（run → date-picker → deployments → manage → new → workflows），每条正则至少一个正例、一个反例 */
 const REGEXP_CASES: readonly RegExpCase[] = [
   // ---------- run ----------
+  {
+    hits: [
+      ['on: dynamic', '针对：动态工作流'],
+      ['on: pull_request', '针对：拉取请求'],
+      ['on: push', '针对：推送']
+    ],
+    misses: ['on: custom_event', 'on:']
+  },
   {
     hits: [
       ['Triggered via push', '由推送触发'],
@@ -261,6 +269,25 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['1k', '1m44s']
   },
 
+  // ---------- date-picker ----------
+  {
+    hits: [['Dec 1, 2025 - Jan 5, 2026', `${day(2025, 12, 1)} - ${day(2026, 1, 5)}`]],
+    misses: ['Dec 1, 2025 - tomorrow']
+  },
+  { hits: [['Dec 1, 2026 -', `${day(2026, 12, 1)} -`]], misses: ['tomorrow -'] },
+  { hits: [['Week 6', '第 6 周']], misses: ['Week 12'] },
+  {
+    hits: [['Monday, October 26 (Today)', '10月26日星期一（今天）']],
+    misses: ['Monday, October 26 (Holiday)', 'Funday, October 26']
+  },
+  {
+    hits: [['Must be on or after Oct 1, 2025', `不能早于 ${day(2025, 10, 1)}`]],
+    misses: ['Must be on or after yesterday']
+  },
+  {
+    hits: [['Must be on or before Oct 26, 2026', `不能晚于 ${day(2026, 10, 26)}`]],
+    misses: ['Must be on or before yesterday']
+  },
   // ---------- deployments ----------
   {
     hits: [

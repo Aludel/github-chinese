@@ -18,6 +18,7 @@ describe('detectPages', () => {
     ['https://github.com/apps/dependabot', ['common', 'marketplace']],
     ['https://github.com/stars/octocat', ['common', 'profile']],
     ['https://github.com/pricing', ['common', 'new']],
+    ['https://github.com/get_started?with=secret-protection&locale=en-US', ['common']],
     ['https://github.com/octocat', ['common', 'profile', 'organization']],
     ['https://github.com/vuejs/core', ['common', 'repository', 'code']],
     ['https://github.com/vuejs/core/tree/main/packages', ['common', 'repository', 'code']],

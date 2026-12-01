@@ -23,6 +23,14 @@ interface RegExpCase {
 
 /** 按词典中的正则顺序排列，每条正则至少一个正例、一个反例 */
 const REGEXP_CASES: readonly RegExpCase[] = [
+  {
+    hits: [['Read story: American Airlines', '阅读案例：American Airlines']],
+    misses: ['Read story:', 'Read stories: American Airlines']
+  },
+  {
+    hits: [['Ebooks & Whitepapers - Page 2', '电子书与白皮书 - 第 2 页']],
+    misses: ['Ebooks & Whitepapers - Page two']
+  },
   // 营销头部与页脚
   { hits: [['© 2026 GitHub, Inc.', '© 2026 GitHub, Inc.']], misses: ['© GitHub, Inc.'] },
   {
@@ -301,6 +309,14 @@ const REGEXP_CASES: readonly RegExpCase[] = [
       ]
     ],
     misses: ['Your upgrade is incomplete. Please complete the purchase to upgrade your account.']
+  },
+  {
+    hits: [
+      ['110 new stars this week', '本周新增 110 个星标'],
+      ['1 new star this week', '本周新增 1 个星标'],
+      ['1,234 new stars this week', '本周新增 1,234 个星标']
+    ],
+    misses: ['new stars this week', '110 new stars this month']
   }
 ]
 

@@ -9,6 +9,7 @@ const REVIEWER = '(@?[\\w.-]+(?:\\/[\\w.-]+)?(?:\\[bot\\])?)'
 
 /** Copilot 审查强度（总览页审查者行，小写；Lite / Balanced / Max 与组织设定的 Copilot 页同译） */
 const EFFORT: Readonly<Record<string, string>> = {
+  adaptive: '自適應',
   lite: '輕量',
   light: '輕量',
   balanced: '平衡',
@@ -39,6 +40,7 @@ export default {
     // 审查者列表中 Copilot 头像链接的读屏文字（<span class="sr-only">）；产品名按 product-names.md 译出
     'Copilot code review': 'Copilot 程式碼審查',
     'Copilot review effort': 'Copilot 審查強度',
+    'Copilot picks the effort for each pull request': 'Copilot 為每個拉取請求選擇審查力度',
     'Efficient review, low cost': '高效審查，成本低',
     'Deep analysis, moderate cost': '深入分析，成本中等',
     'Most thorough, high cost': '最詳盡，成本高',
@@ -113,6 +115,7 @@ export default {
     Reviewers: '審查者',
     'Select reviewers': '選取審查者',
     Request: '請求',
+    Adaptive: '自適應',
     Lite: '輕量',
     Balanced: '平衡',
     Max: '最高',
@@ -196,7 +199,7 @@ export default {
     [new RegExp(`^${LOGIN} is a code owner$`), '$1 是程式碼擁有者'],
     [new RegExp(`^${TEAM} is a code owner$`), '$1 是程式碼擁有者'],
     [new RegExp(`^${LOGIN} left review comments$`), '$1 發表了審查留言'],
-    [/^(\d+) more reviewers?$/, '還有 $1 位審查者'],
+    [/^\+?(\d+) more reviewers?$/, '還有 $1 位審查者'],
     [new RegExp(`^Re-request review from ${REVIEWER}$`), '重新請求 $1 審查'],
     [new RegExp(`^Request review from ${REVIEWER}$`), '請求 $1 審查'],
     [/^Request up to (\d+) reviewers?$/, '最多請求 $1 位審查者'],

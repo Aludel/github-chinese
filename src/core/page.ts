@@ -25,6 +25,7 @@ const RESERVED_TOP = new Set([
   'features',
   'feed',
   'git-guides',
+  'get_started',
   'github-copilot',
   'home',
   'import',

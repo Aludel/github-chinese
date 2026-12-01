@@ -11,7 +11,7 @@ function reasonText(reason: string, target: string): string {
 const FEWER: Readonly<Record<string, string>> = {
   starred: '已加星标的',
   forked: '复刻',
-  trending: '趋势'
+  trending: '热门'
 }
 
 /**

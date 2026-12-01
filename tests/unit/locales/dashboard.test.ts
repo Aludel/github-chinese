@@ -68,6 +68,10 @@ interface RegExpCase {
 
 /** 按合并后的正则顺序排列（home → feed → onboarding → composer），每条正则至少一个正例、一个反例 */
 const REGEXP_CASES: readonly RegExpCase[] = [
+  {
+    hits: [['Sample model deprecated on November 30, 2026', 'Sample model 已于 2026年11月30日弃用']],
+    misses: ['Sample model deprecated on tomorrow']
+  },
   // 首页框架与分区列表
   { hits: [['Switch dashboard: octocat', '切换仪表板：octocat']], misses: ['Switch dashboard'] },
   { hits: [['Go to octocat dashboard', '前往 octocat 的仪表板']], misses: ['Go to the dashboard', 'Go to octocat'] },
@@ -121,14 +125,7 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     hits: [['Check out octo-org’s public profile', '查看 octo-org 的公开个人资料']],
     misses: ['Check out the public profile']
   },
-  // 顶部提示：删除存储库、继任者邀请
-  {
-    hits: [
-      ['Your repository "octocat/hello-world" was successfully deleted.', '存储库“octocat/hello-world”已删除。'],
-      ['Your repository “octo-org/docs” was successfully deleted.', '存储库“octo-org/docs”已删除。']
-    ],
-    misses: ['Your repository was successfully deleted.']
-  },
+  // 顶部提示：继任者邀请（删除存储库后的提示由 common-ui 全站覆盖）
   {
     hits: [["You are now the designated successor for octocat's account.", '你已成为 octocat 帐户的指定继任者。']],
     misses: ['You are now the designated successor.']
@@ -193,7 +190,7 @@ const REGEXP_CASES: readonly RegExpCase[] = [
       // starred repositories → 已加星标的存储库（GLOSSARY star 行）
       ['I want to see fewer starred repositories', '减少已加星标的存储库动态'],
       ['I want to see fewer forked repositories', '减少复刻存储库动态'],
-      ['I want to see fewer trending repositories', '减少趋势存储库动态']
+      ['I want to see fewer trending repositories', '减少热门存储库动态']
     ],
     misses: ['I want to see fewer repositories']
   },

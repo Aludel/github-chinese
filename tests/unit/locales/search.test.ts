@@ -49,7 +49,8 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     hits: [
       ['repositories Search Results · vue', '存储库搜索结果 · vue'],
       ['pullrequests Search Results · is:open label:bug', '拉取请求搜索结果 · is:open label:bug'],
-      ['wikis Search Results · readme', 'Wiki 搜索结果 · readme']
+      ['wikis Search Results · readme', 'Wiki 搜索结果 · readme'],
+      ['ai_resources Search Results · mcp repo:octocat/sample', 'AI 资源搜索结果 · mcp repo:octocat/sample']
     ],
     misses: ['projects Search Results · vue']
   },
@@ -175,6 +176,33 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   // 搜索首页页脚
   { hits: [['GitHub, Inc. © 2026', 'GitHub, Inc. © 2026']], misses: ['GitHub, Inc. © 26'] },
+  // 结果数量与查询词（保留查询语法和值）
+  {
+    hits: [
+      ['1 result for org:octo-org', 'org:octo-org 的 1 个结果'],
+      ['1.2k results for label:bug is:open', 'label:bug is:open 的 1.2k 个结果'],
+      ['12,345 results for type:ai_resources mcp', 'type:ai_resources mcp 的 12,345 个结果']
+    ],
+    misses: ['many results for vue', '2 results for ', 'results for vue']
+  },
+  // 不支持的查询限定符：市场页面实际带定冠词
+  {
+    hits: [
+      ['The label qualifier is not supported when searching the marketplace.', '搜索市场时不支持 label 限定符。'],
+      ['The label qualifier is not supported when searching marketplace.', '搜索市场时不支持 label 限定符。'],
+      [
+        'The assignee qualifier is not supported when searching repositories. Try searching for issues instead?',
+        '搜索存储库时不支持 assignee 限定符。改为搜索议题？'
+      ],
+      ['The milestone qualifier is not supported when searching topics.', '搜索主题时不支持 milestone 限定符。'],
+      ['The label qualifier is not supported when searching wikis.', '搜索 Wiki 时不支持 label 限定符。']
+    ],
+    misses: [
+      'The label qualifier is not supported when searching projects.',
+      'The label qualifier is not supported when searching the marketplace',
+      'The label qualifier is not supported when searching code. Try something else?'
+    ]
+  },
 
   // 空结果
   {
@@ -183,7 +211,8 @@ const REGEXP_CASES: readonly RegExpCase[] = [
       ['Your search did not match any pull requests', '没有与搜索匹配的拉取请求'],
       ['Your search did not match any wikis', '没有与搜索匹配的 Wiki'],
       // 产品名译中文：Marketplace → 市场
-      ['Your search did not match any marketplace', '没有与搜索匹配的市场应用']
+      ['Your search did not match any marketplace', '没有与搜索匹配的市场应用'],
+      ['Your search did not match any AI resources', '没有与搜索匹配的 AI 资源']
     ],
     misses: ['Your search did not match any projects']
   },
@@ -565,7 +594,7 @@ describe('search 忽略选择器', () => {
 
   it('用户内容与语言名被忽略，界面文字不被忽略', () => {
     document.body.innerHTML = `
-      <a href="https://github.com/search?q=vue+language%3AVue&amp;type=repositories"><span>Vue</span></a>
+      <ul data-testid="filter-groups"><li data-component="ActionList.Item"><a data-component="Link" href="https://github.com/search?q=vue+language%3AVue&amp;type=repositories"><span data-component="ActionList.LeadingVisual"><div class="languageCircle__sample"></div></span><span data-component="ActionList.Item.Label"><span title="Vue">Vue</span></span></a></li></ul>
       <div data-testid="results-list">
         <div class="Result__Of4h7n">
           <div class="Content__agXLbn"><span>Create Vue Applications using a Visual Designer</span></div>

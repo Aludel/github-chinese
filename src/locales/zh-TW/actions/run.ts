@@ -284,6 +284,8 @@ export default {
   },
 
   regexp: [
+    // 检查页展示的触发事件标识，保留工作流文件中的机器值。
+    [/^on: (dynamic|pull_request|push)$/, (_, event) => `針對：${TRIGGER_EVENTS[event.replaceAll('_', ' ')]}`],
     // 摘要：Triggered via push
     [/^Triggered via (.+)$/, (_, event: string) => triggeredVia(event)],
     // 标注数量：2 errors and 6 notices

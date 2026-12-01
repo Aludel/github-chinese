@@ -176,6 +176,15 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     hits: [['You must be logged in to sponsor octocat', '登录后才能赞助 octocat']],
     misses: ['You must be logged in to sponsor']
   },
+  // 删除存储库后可跳转到个人或组织存储库列表，提示须全站生效
+  {
+    hits: [
+      ['Your repository "setube/crewAI" was successfully deleted.', '存储库“setube/crewAI”已删除。'],
+      ['Your repository "octocat/hello-world" was successfully deleted.', '存储库“octocat/hello-world”已删除。'],
+      ['Your repository “octo-org/docs” was successfully deleted.', '存储库“octo-org/docs”已删除。']
+    ],
+    misses: ['Your repository was successfully deleted.', 'Your repository "setube/crewAI" was successfully deleted']
+  },
 
   // 状态与标签 title
   {
@@ -532,6 +541,15 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
 
   // 评论操作与对话框
+  {
+    hits: [
+      ['You’ve been unsubscribed from 1 thread.', '你已取消订阅 1 个线程。'],
+      ["You've been unsubscribed from 1 thread.", '你已取消订阅 1 个线程。'],
+      ['You’ve been unsubscribed from 25 threads.', '你已取消订阅 25 个线程。'],
+      ["You've been unsubscribed from 1,234 threads.", '你已取消订阅 1,234 个线程。']
+    ],
+    misses: ['You’ve been unsubscribed from all threads.', 'You’ve been unsubscribed from 25 threads']
+  },
   {
     hits: [
       ["Actions for octocat's comment, 7:05 AM on October 19", 'octocat 的评论操作，10月19日 7:05'],
@@ -1586,6 +1604,10 @@ describe('common-ui 繁体词条', () => {
     ['You and 2 others reacted', '你和其他 2 人做出表情回應'],
     ['You and 1 other reacted', '你和其他 1 人做出表情回應'],
     ['You’ve been unsubscribed from this thread.', '你已取消訂閱此討論串。'],
+    ['You’ve been unsubscribed from 1 thread.', '你已取消訂閱 1 個討論串。'],
+    ["You've been unsubscribed from 1 thread.", '你已取消訂閱 1 個討論串。'],
+    ['You’ve been unsubscribed from 25 threads.', '你已取消訂閱 25 個討論串。'],
+    ["You've been unsubscribed from 1,234 threads.", '你已取消訂閱 1,234 個討論串。'],
     ['to subscribe to this conversation on GitHub', '以訂閱 GitHub 上的此對話'],
     ['This conversation has been locked as', '此對話已鎖定為'],
     ['and limited to collaborators.', '並限制為僅協作者可留言。'],

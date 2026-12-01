@@ -15,9 +15,12 @@ const ITEM_STATUS: Readonly<Record<string, string>> = {
   'Archived (abandoned)': '已封存（已放棄）'
 }
 
-const ITEM_STATUS_SOURCE = Object.keys(ITEM_STATUS)
-  .map(status => status.replace(/[()]/g, '\\$&'))
-  .join('|')
+/** 轉義動態正規表示式片段；狀態名稱來自詞典，但仍完整處理反斜線與重複中繼字元。 */
+export function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+const ITEM_STATUS_SOURCE = Object.keys(ITEM_STATUS).map(escapeRegExp).join('|')
 
 /** 排序字段（按钮文字与菜单项） */
 const SORT_FIELD: Readonly<Record<string, string>> = {

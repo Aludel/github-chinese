@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  createByteBudget,
   encodePath,
   fetchFile,
   FolderError,
@@ -212,5 +213,63 @@ describe('fetchFile', () => {
     const fetcher = vi.fn<FetchLike>()
     await expect(fetchFile(fetcher, URL, {}, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
     expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('读取响应流时受总字节预算限制，不等待完整响应后才判断', async () => {
+    const budget = createByteBudget(5)
+    let arrayBufferCalled = false
+    const fetcher: FetchLike = async () =>
+      ({
+        ok: true,
+        headers: new Headers(),
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1, 2, 3]))
+            controller.enqueue(new Uint8Array([4, 5, 6]))
+            controller.close()
+          }
+        }),
+        arrayBuffer: async () => {
+          arrayBufferCalled = true
+          return new Uint8Array([1, 2, 3, 4, 5, 6]).buffer
+        }
+      }) as Response
+    await expect(fetchFile(fetcher, URL, {}, new AbortController().signal, budget)).rejects.toMatchObject({ reason: 'tooLarge' })
+    expect(arrayBufferCalled).toBe(false)
+    expect(budget.used).toBe(0)
+  })
+
+  it('并发读取共享预算，部分响应超限时释放未完成响应已预留的字节', async () => {
+    const budget = createByteBudget(5)
+    const stream = (values: number[]): ReadableStream<Uint8Array> =>
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array(values))
+          controller.close()
+        }
+      })
+    let index = 0
+    const fetcher: FetchLike = async () =>
+      ({ ok: true, headers: new Headers(), body: stream(index++ === 0 ? [1, 2, 3] : [4, 5, 6]) }) as Response
+    const results = await Promise.allSettled([
+      fetchFile(fetcher, URL, {}, new AbortController().signal, budget),
+      fetchFile(fetcher, URL, {}, new AbortController().signal, budget)
+    ])
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter(result => result.status === 'rejected')).toHaveLength(1)
+    expect(budget.used).toBe(3)
+  })
+
+  it('带 Content-Length 且超过剩余预算时在读取前拒绝', async () => {
+    const budget = createByteBudget(5)
+    budget.reserve(4)
+    const fetcher: FetchLike = async () =>
+      ({
+        ok: true,
+        headers: new Headers({ 'content-length': '2' }),
+        body: new ReadableStream<Uint8Array>({ start: controller => controller.close() })
+      }) as Response
+    await expect(fetchFile(fetcher, URL, {}, new AbortController().signal, budget)).rejects.toMatchObject({ reason: 'tooLarge' })
+    expect(budget.used).toBe(4)
   })
 })

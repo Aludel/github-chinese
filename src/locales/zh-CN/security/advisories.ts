@@ -178,6 +178,8 @@ export default {
     'Last updated': '最后更新',
     Advisory: '公告',
     Reviewed: '审查于',
+    'was closed': '关闭于',
+    'Advisory status: Closed': '公告状态：已关闭',
     'Source code': '源代码',
     // 时间线：<用户> published to <存储库> <时间>；整句见 inline，这里是整句未命中时的片段
     'published to': '发布到',
@@ -231,8 +233,17 @@ export default {
     'Clone and create a new branch': '克隆并新建分支',
     'Make your changes, then push': '进行更改后推送',
     'Delete temporary private fork': '删除临时专用复刻',
+    'I want to delete this temporary private fork': '我要删除此临时专用复刻',
+    'The temporary fork was deleted!': '临时复刻已删除！',
     "Hang tight. We're creating the repository for you.": '请稍候。正在为你创建存储库。',
     'Hang tight. We’re creating the repository for you.': '请稍候。正在为你创建存储库。',
+    'Creating a security update': '正在创建安全更新',
+    'Creating ogame-vue-ts-ghsa-m47w-m673-45c7': '正在创建 ogame-vue-ts-ghsa-m47w-m673-45c7',
+    'It might take a few minutes for large repositories.': '大型存储库可能需要几分钟。',
+    'created the temporary private fork setube/ogame-vue-ts-ghsa-m47w-m673-45c7':
+      '创建了临时专用复刻 setube/ogame-vue-ts-ghsa-m47w-m673-45c7',
+    'deleted the temporary private fork setube/ogame-vue-ts-ghsa-m47w-m673-45c7':
+      '删除了临时专用复刻 setube/ogame-vue-ts-ghsa-m47w-m673-45c7',
     'No changes': '无更改',
     'No changes are waiting to be merged.': '没有等待合并的更改。',
     'Send this advisory to GitHub for review.': '将此公告发送给 GitHub 审查。',
@@ -269,6 +280,7 @@ export default {
       { "can't edit or update": '无法编辑或更新', 'can’t edit or update': '无法编辑或更新', 'can still make changes': '仍可进行更改' }
     ],
     ['dialog#advisory-unlock-conversation strong', { Everyone: '所有人', 'Everyone with access': '所有具有访问权限的人' }],
+    ['[data-advisory-info-show="js-show-if-publishing"] .description .text-bold', { immediately: '立即' }],
     [
       '.TimelineItem:has(.octicon-lock) > .TimelineItem-body > strong',
       { 'under-review': '审查中', spam: '垃圾信息', invalid: '无效', final: '已定稿' }
@@ -278,6 +290,7 @@ export default {
       {
         'Unlocked this advisory': '解锁了此公告',
         'created the temporary private fork': '创建了临时专用复刻',
+        'deleted the temporary private fork': '删除了临时专用复刻',
         'closed this': '关闭了此公告',
         'published this': '发布了此公告',
         'requested a CVE': '申请了 CVE',
@@ -286,6 +299,7 @@ export default {
     ]
   ],
   regexp: [
+    [/^Delete ([\w.-]+-ghsa-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})$/, '删除 $1'],
     [/^· ([0-9][0-9,]*) comments?$/, '· $1 条评论'],
     // 公告列表状态切换：3 Published
     [/^([\d,]+) (Draft|Triage|Published|Closed)$/, (_, count, state) => `${count} 个${ADVISORY_STATE[state]}`],
@@ -310,7 +324,7 @@ export default {
     // GitHub Advisory Database 详情页标题（公告摘要）
     'h2.lh-condensed.Subhead-heading',
     // GitHub Advisory Database 列表：<CVE> was published for <软件包> (<生态系统>) 中的软件包名
-    'div.mt-1.text-small.color-fg-muted span.text-bold ~ span'
+    'div.mt-1.text-small.color-fg-muted span.text-bold ~ span:not(.Label.Label--secondary)'
   ],
   // 被元素拆开的公告条目整句；槽位顺序不变，未命中时按片段翻译（published、by、was published for、published to）
   inline: [
@@ -322,6 +336,7 @@ export default {
     ['Once published, this advisory will be visible at {}.', '发布后，可在 {} 查看此公告。'],
     ['Use a temporary private fork of {} to collaborate on a fix.', '使用 {} 的临时专用复刻协作修复。'],
     ['Use {} to collaborate on a patch for this advisory.', '使用{}协作修复此公告涉及的漏洞。'],
+    ['This advisory will become public {}.', '此公告将{}公开。'],
     [
       'GitHub reviews published security advisories. Upon review, we may use this advisory to send Dependabot alerts to affected repositories and redistribute the advisory through our {} and {}.',
       'GitHub 会审查已发布的安全公告。审查后，我们可能会使用此公告向受影响的存储库发送 Dependabot 警报，并通过我们的 {} 和 {} 重新分发公告。'

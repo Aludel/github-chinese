@@ -149,6 +149,10 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   // 存储库安全公告
   {
+    hits: [['Delete hello-world-ghsa-abcd-1234-wxyz', '删除 hello-world-ghsa-abcd-1234-wxyz']],
+    misses: ['Delete hello-world', 'Delete hello-world-ghsa-invalid']
+  },
+  {
     hits: [
       ['· 0 comments', '· 0 条评论'],
       ['· 1 comment', '· 1 条评论']
@@ -320,6 +324,48 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['Dependabot is creating a security update to fix many Dependabot alerts on sharp in pnpm-lock.yaml.']
   },
   // 代码扫描
+  {
+    hits: [
+      [
+        ", has an unescaped '.' before 'w3.org/1999/xlink', so it might match more hosts than expected.",
+        '用作正则表达式，其中“w3.org/1999/xlink”前的“.”未经转义，因此可能匹配比预期更多的主机。'
+      ]
+    ],
+    misses: [
+      ", has an escaped '.' before 'w3.org/1999/xlink', so it might match more hosts than expected.",
+      ", has an unescaped '.' before 'w3.org/1999/xlink', so it might match more hosts than expected"
+    ]
+  },
+  {
+    hits: [
+      ["This replaces '-' with itself.", '这会将“-”替换为其自身。'],
+      ["This replaces 'xyz' with itself.", '这会将“xyz”替换为其自身。']
+    ],
+    misses: ["This replaces '-' with another value.", "This replaces '-' with itself. Extra context"]
+  },
+  {
+    hits: [
+      [`This replaces only the first occurrence of "'".`, `这仅替换“'”的首次出现。`],
+      ['This replaces only the first occurrence of "sample".', '这仅替换“sample”的首次出现。']
+    ],
+    misses: ['This replaces every occurrence of "sample".', 'This replaces only the first occurrence of sample.']
+  },
+  {
+    hits: [
+      [
+        "This string, which is used as a regular expression here, has an unescaped '.' before 'w3.org/1999/xlink', so it might match more hosts than expected.",
+        '此字符串在这里用作正则表达式，其中“w3.org/1999/xlink”前的“.”未经转义，因此可能匹配比预期更多的主机。'
+      ],
+      [
+        "This string, which is used as a regular expression here, has an unescaped '.' before 'example.org/path', so it might match more hosts than expected.",
+        '此字符串在这里用作正则表达式，其中“example.org/path”前的“.”未经转义，因此可能匹配比预期更多的主机。'
+      ]
+    ],
+    misses: [
+      "This string, which is used as a regular expression here, has an escaped '.' before 'example.org/path', so it might match more hosts than expected.",
+      "This string, which is used as a regular expression here, has an unescaped '.' before 'example.org/path', so it might match more hosts than expected"
+    ]
+  },
   {
     hits: [
       ['Fixed in branch', '已修复于分支'],

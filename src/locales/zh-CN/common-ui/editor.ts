@@ -183,6 +183,11 @@ export default {
     'Loading autocomplete suggestions…': '正在加载自动补全建议…',
     'Filter emoji': '筛选表情符号'
   },
+  contextual: [
+    // 只翻译已保存回复选择器中的预置项；引擎同时核对标题和正文预览的完整原文。
+    ['li[role="option"][class*="SavedReplies__"] [data-component="ActionList.Item.Label"]', { 'Duplicate issue': '重复议题' }],
+    ['li[role="option"][class*="SavedReplies__"] [data-component="ActionList.Description"]', { 'Duplicate of #': '重复于 #' }]
+  ],
   regexp: [
     [/^Markdown input: (edit|preview|hybrid) mode selected\.$/, (_, mode: string) => `Markdown 输入：已选择${MODES[mode]!}模式。`],
     [/^Heading ([1-6])$/, '$1 级标题'],

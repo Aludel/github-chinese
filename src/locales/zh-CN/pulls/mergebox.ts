@@ -170,6 +170,7 @@ function mergeStatusHint(message: string): string {
  */
 export default {
   static: {
+    'Resolve conflicts to update branch': '解决冲突以更新分支',
     // 合并状态按钮与侧边面板
     'Merge status': '合并状态',
     'Loading merge status': '正在加载合并状态',

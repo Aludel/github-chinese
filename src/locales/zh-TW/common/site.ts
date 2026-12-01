@@ -203,6 +203,9 @@ export default {
 
     // 错误页标题（标签页标题按 “ · ” 分段翻译）
     'Page not found': '找不到頁面',
+    // GitHub 营销站的 Next.js 404 页面与标签页标题
+    'This page could not be found.': '找不到這個頁面。',
+    '404: This page could not be found.': '404：找不到這個頁面。',
     'Server Error': '伺服器錯誤',
     'Unicorn!': '獨角獸！',
     'Rate limit': '速率限制',

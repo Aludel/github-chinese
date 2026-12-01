@@ -1,4 +1,5 @@
 import type { PageDictionary } from '../../../core/types'
+import { DATE_SOURCE, joinCjk, translateTime } from '../helpers'
 
 /** 代理会话的状态 */
 const SESSION_STATES: Readonly<Record<string, string>> = {
@@ -35,6 +36,9 @@ const SECTIONS: Readonly<Record<string, string>> = {
  */
 export default {
   static: {
+    'Deprecating redirect URI fragments for OAuth and GitHub Apps': '淘汰 OAuth 與 GitHub 應用程式的重新導向 URI 片段',
+    'Automation and more in GitHub Copilot for JetBrains': '適用於 JetBrains 的 GitHub Copilot 新增自動化等功能',
+    'GitHub Code Quality enablement and disablement fixes': 'GitHub 程式碼品質啟用與停用問題修正',
     // 仪表板上下文切换
     'Switch dashboard context': '切換儀表板帳號',
     // 新版首页侧栏：上下文区域的读屏名称（切换菜单、常用存储库图标的读屏名称见 scoped）
@@ -68,6 +72,37 @@ export default {
     'Issue statuses and repository boards are in public preview': '議題狀態和儲存庫看板現已開放公開預覽',
     'More predictable notifications on GitHub.com': 'GitHub.com 的通知更加可預測',
     'Copilot code review billing will default to the organization': 'Copilot 程式碼審查將預設向組織計費',
+    // 右上角使用者選單：功能預覽
+    'Colorblind themes': '色盲主題',
+    'Varying by gender and geography, color blindness can affect on average 8% of men and up to 0.5% of women. Our previous colorblind theme has been split into two new themes:':
+      '色盲受性別和地理位置影響，平均可能影響 8% 的男性，以及最多 0.5% 的女性。我們先前的色盲主題已拆分為兩個新主題：',
+    'Light/dark Protanopia & Deuteranopia for red/green color blindness.': '適用於紅綠色盲的淺色／深色紅色盲與綠色盲主題。',
+    'Light/dark Tritanopia for blue/yellow color blindness.': '適用於藍黃色盲的淺色／深色藍黃色盲主題。',
+    'Quickly navigate and jump between your organizations or repositories and search recent issues, pull requests, projects and more with the new command palette. You can also execute time saving commands all without lifting your fingers off the keyboard!':
+      '使用新的命令選擇區，在組織或儲存庫之間快速導覽和跳轉，並搜尋最近的議題、拉取請求、專案等。你也可以執行節省時間的命令，全程無需將手指移離鍵盤！',
+    'To open the command palette:': '開啟命令選擇區：',
+    'macOS: ⌘ k or ⌘ opt k': 'macOS：⌘ K 或 ⌘ Option K',
+    'other: Ctrl k or Ctrl alt k': '其他系統：Ctrl K 或 Ctrl Alt K',
+    'Organization administrators can apply custom instructions across all Copilot chats in github.com.':
+      '組織管理員可以在 github.com 的所有 Copilot 聊天中套用自訂指示。',
+    'Jupyter Notebook': 'Jupyter Notebook',
+    'Enables rich diffs of Jupyter Notebooks in pull requests': '啟用拉取請求中 Jupyter Notebook 的豐富差異檢視',
+    'Note: commenting on rich diff views of notebooks is not yet supported': '注意：目前尚不支援在 Notebook 豐富差異檢視中留言',
+    'New Pull Requests Overview': '新的拉取請求概觀',
+    'Try the new pull request landing page, which replaces Conversation, and is designed to help you gain context faster and understand what actions you need to take next.':
+      '試用新的拉取請求首頁。它取代「對話」，旨在協助你更快了解上下文，並掌握下一步需要執行的動作。',
+    'Feature enabling the new Files Changed Page': '啟用新的已變更檔案頁面',
+    'Performance improvement for reviewing large pull requests in the New Files Changed experience. When enabled, the new experience uses virtualization to reduces the number of DOM elements and event listeners the browser has to manage. This can significantly improve memory utilization and the responsiveness of the page.':
+      '改善在新的「已變更檔案」體驗中審查大型拉取請求時的效能。啟用後，新體驗會使用虛擬化，減少瀏覽器需要管理的 DOM 元素和事件監聽器數量，從而顯著改善記憶體使用率和頁面回應速度。',
+    'Note: this features only works when the New Files Changed Experience feature preview is enabled.':
+      '注意：此功能僅在啟用「新的已變更檔案體驗」功能預覽後生效。',
+    'New Repository Pull Requests Dashboard': '新的儲存庫拉取請求儀表板',
+    'The updated repository pull requests page unifies the experience with the new sidebar view and enhanced search, making it easier to organize and find pull requests.':
+      '更新後的儲存庫拉取請求頁面結合新的側邊欄檢視和增強搜尋，統一使用體驗，讓整理和尋找拉取請求更加容易。',
+    'Slash commands make it easier to type more complex Markdown, such as tables, tasklists, and code blocks.':
+      '斜線命令讓輸入表格、工作清單和程式碼區塊等複雜 Markdown 變得更加容易。',
+    'Simply type / on Issues, PRs and Discussions to check out a list of available commands!':
+      '只要在議題、PR 和討論中輸入 /，即可查看可用命令清單！',
     'Explore repositories': '探索儲存庫',
     'Explore more →': '探索更多 →',
 
@@ -142,6 +177,8 @@ export default {
     'Member statuses': '成員狀態'
   },
   scoped: {
+    On: '開',
+    Off: '關',
     // 左侧栏
     'Recent activity': '最近活動',
     'Switch back': '切換回舊版',
@@ -183,6 +220,8 @@ export default {
     'organization!': '組織！'
   },
   regexp: [
+    // 更新日志标题里的日期可变，模型名保持原文。
+    [new RegExp(`^(.+) deprecated on (${DATE_SOURCE})$`), (_, model, date) => `${model} ${joinCjk('已於', translateTime(date))}淘汰`],
     // 上下文切换按钮
     [/^Switch dashboard: (.+)$/, '切換儀表板：$1'],
     // 新版首页侧栏的上下文切换按钮（读屏名称）：Go to octocat dashboard
@@ -211,8 +250,7 @@ export default {
     [/^Edit (\S+)[’']s settings$/, '編輯 $1 的設定'],
     // 组织的 profile 作“組織資料”（GLOSSARY.zh-TW profile 行），这里只写“公開資料”
     [/^Check out (\S+)[’']s public profile$/, '查看 $1 的公開資料'],
-    // 顶部提示：删除存储库、接受 / 拒绝继任者邀请后跳转到首页
-    [/^Your repository ["“]([^"”]+)["”] was successfully deleted\.$/, '儲存庫「$1」已刪除。'],
+    // 顶部提示：接受 / 拒绝继任者邀请后跳转到首页（删除储存库后的提示由 common-ui 全站覆盖）
     [/^You are now the designated successor for @?([\w-]+)[’']s account\.$/, '你現在是 $1 帳號的指定繼任者。'],
     [/^You have declined to become the designated successor for @?([\w-]+)[’']s account\.$/, '你已拒絕成為 $1 帳號的指定繼任者。']
   ],

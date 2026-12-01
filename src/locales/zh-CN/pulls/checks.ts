@@ -1,4 +1,5 @@
 import type { PageDictionary } from '../../../core/types'
+import { TRIGGER_EVENTS } from '../actions/format'
 import { duration, DURATION_SOURCE } from './mergebox'
 
 /** 检查 / 作业状态图标的无障碍名称：This check passed、This job was skipped */
@@ -53,7 +54,7 @@ function annotationCounts(text: string): string {
  * “检查”标签页：检查套件列表、检查运行详细信息（状态、耗时、详细信息链接）、作业日志工具栏、注释、重新运行。
  * 作业日志的通用文字（Search logs、Set up job 等）由 actions 词典的 static 收录；
  * 这里补充 actions 词典放在 scoped、在拉取请求页不生效的短词。
- * 套件名、检查名、工作流名是用户内容；仅按用户明确要求精确翻译 Cursor 安全检查名称。
+ * 套件名、检查名、工作流名是用户内容；仅按用户明确要求精确翻译固定安全检查名称。
  */
 export default {
   static: {
@@ -69,6 +70,12 @@ export default {
   scoped: {
     // 用户明确指定的第三方检查名称；其他自定义检查名保持原文。
     'Cursor Security Agent: Security Reviewer': 'Cursor 安全智能体：安全审查者',
+    'GitHub Advanced Security': 'GitHub 高级安全',
+    'GitHub Advanced Security / CodeQL': 'GitHub 高级安全 / CodeQL',
+    'GitHub Advanced Security / Trivy': 'GitHub 高级安全 / Trivy',
+    'GitHub Advanced Security / zizmor': 'GitHub 高级安全 / zizmor',
+    'View all branch alerts.': '查看所有分支警报。',
+    'View all branch alerts': '查看所有分支警报',
     'No secrets detected': '未检测到机密',
     'All CLA requirements met.': '已满足所有 CLA 要求。',
     'on:': '针对：',
@@ -117,10 +124,21 @@ export default {
     ]
   ],
   inline: [
+    [
+      /^\{\}: Code scanning cannot determine the alerts introduced by this pull request, because (\d+) configurations? present on\{\}(?:was|were) not found:$/,
+      '{}：代码扫描无法确定此拉取请求引入的警报，因为未找到 {} 上存在的 $1 个配置：'
+    ],
+    ['Actions workflow ({})', '操作工作流（{}）'],
     // CodeQL 检查摘要的前导状态 span 即使为空也保留；不截取任意工具日志。
     [/^\{\}— (\d+) configurations? not found$/, '{} — 未找到 $1 个配置']
   ],
   regexp: [
+    [/^on: (dynamic|pull_request|push)$/, (_, event) => `针对：${TRIGGER_EVENTS[event.replaceAll('_', ' ')]}`],
+    [/^(\d+) errors? \/ (\d+) warnings?$/, '$1 个错误 / $2 个警告'],
+    // 第三方检查的作业名是用户内容，只翻译后缀状态。
+    [/^(.+) succeeded$/, '$1 已成功'],
+    // 检查摘要也可能不包含前导状态槽位，保留原文的破折号。
+    [/^(— )?(\d+) configurations? not found$/, (_, prefix, count) => `${prefix ?? ''}未找到 ${count} 个配置`],
     [
       new RegExp(`^This (check|job) (${CHECK_RESULT_SOURCE})$`),
       (_, subject, result) => `${CHECK_SUBJECT[subject] ?? subject}${CHECK_RESULT[result] ?? result}`

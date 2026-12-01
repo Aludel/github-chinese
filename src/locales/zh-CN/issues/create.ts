@@ -140,6 +140,10 @@ export default {
   scoped: {
     // 标题输入框占位符与 aria-label（Copilot 页面另有同名词条）
     'Add a title': '添加标题',
+    // 新建子议题面板的预置字段标签
+    'Effort:': '工作量：',
+    'Start date:': '开始日期：',
+    'Target date:': '目标日期：',
     'View less': '收起',
     // 议题表单提示的前两段：You’re using an <issue form>
     "You're using an": '你正在使用',

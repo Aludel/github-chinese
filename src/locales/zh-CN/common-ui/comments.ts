@@ -315,6 +315,7 @@ export default {
     'You’ve been unsubscribed from this thread.': '你已取消订阅此线程。'
   },
   regexp: [
+    [/^You['’]ve been unsubscribed from ([\d,]+) threads?\.$/, (_, count: string) => `你已取消订阅 ${count} 个线程。`],
     // 评论操作按钮：Actions for octocat's comment, 7:05 AM on October 19
     [
       new RegExp(`^Actions for ${LOGIN}['’]s (comment|reply), (${ARIA_DATE_SOURCE})$`),
@@ -424,6 +425,8 @@ export default {
     ]
   ],
   inline: [
+    // 批量取消订阅提示：数量可能由 strong 等叶子元素单独呈现，只匹配数字槽位并保留元素。
+    [/^You['’]ve been unsubscribed from \{#\} threads?\.$/, '你已取消订阅 {#} 个线程。'],
     // 组织取消阻止对话框（Dialog.Body）：Are you sure you want to unblock <strong>user</strong> from <strong>org</strong>?
     // 个人取消阻止对话框（Are you sure you want to unblock @user?）没有元素子节点，由上面的正则处理
     ['Are you sure you want to unblock {} from {}?', '确定要取消阻止 {} 访问 {} 吗？'],

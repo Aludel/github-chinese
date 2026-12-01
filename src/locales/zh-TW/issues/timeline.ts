@@ -68,6 +68,7 @@ export default {
     'Issue timeline is being transferred.': '正在轉移議題時間軸。'
   },
   scoped: {
+    created: '建立了',
     // 关闭 / 重新打开（原因链接：completed / not planned / duplicate）
     'closed this': '關閉了此議題',
     'closed this as': '關閉了此議題並標示為',

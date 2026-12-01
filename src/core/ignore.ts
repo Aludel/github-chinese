@@ -89,6 +89,11 @@ export const LABEL_NAME_SELECTORS: readonly string[] = [
   '.label-select-menu-item .js-label-name-html'
 ]
 
+/** 新建议题 / 子议题的标签摘要：多个标签名与剩余数量共用一段文字，不能按单个标签名处理。 */
+export const LABEL_SUMMARY_SELECTORS: readonly string[] = [
+  '[class*="pickerContentContainer__"]:has([class*="labelDotsContainer__"]) > [class*="title__"] > [class*="prc-Truncate-Truncate-"]'
+]
+
 /** 标签说明区域：经典标签的提示、React 侧栏标签链接的提示与屏幕阅读器说明、标签页列表行的说明 */
 export const LABEL_DESCRIPTION_SELECTORS: readonly string[] = [
   'tool-tip[for^="label-"]',
@@ -119,7 +124,11 @@ export const LIST_NAME_SELECTORS: readonly string[] = [
  */
 export const ISSUE_TYPE_NAME_SELECTORS: readonly string[] = [
   '[class*="issueTypeTokenContainer__"] [class*="prc-Token-TokenTextContainer-"]',
-  '[class*="smallMetadataRow__"] > [class*="smallToken__"]'
+  '[class*="smallMetadataRow__"] > [class*="smallToken__"]',
+  // 侧栏、创建弹窗与项目面板共用的类型选择器；不依赖会被翻译的 aria-label。
+  '[role="option"][data-id^="IT_"] [data-component="ActionList.Item.Label"]',
+  // 创建弹窗中已选择的类型名（不是带说明的菜单选项）。
+  '[class*="pickerContentContainer__"]:has([class*="issueTypeDot__"]) > [class*="title__"] > [class*="prc-Truncate-Truncate-"]'
 ]
 
 /**
@@ -136,6 +145,7 @@ export const PICKED_TEXT_FIELDS: readonly (readonly [item: string, field: string
  */
 export const LABEL_SELECTORS: readonly string[] = [
   ...LABEL_NAME_SELECTORS,
+  ...LABEL_SUMMARY_SELECTORS,
   ...LABEL_DESCRIPTION_SELECTORS,
   ...LIST_NAME_SELECTORS,
   ...ISSUE_TYPE_NAME_SELECTORS
@@ -152,6 +162,8 @@ export const IGNORE_SELECTORS: readonly string[] = [
   '.markdown-body:not(#sponsors-custom-amount-message):not(.Box-body.overflow-auto):not(.f5.color-fg-muted.mt-2)',
   '.markdown-title',
   '.comment-body:not(#sponsors-custom-amount-message)',
+  // Copilot 代码块语言名不属于界面操作；Code 等名字也可能与通用词条相同。
+  'figure[aria-labelledby] > div[class*="header__"] > span[class*="languageName__"]',
 
   // 代码与差异
   ...CODE_CONTAINER_SELECTORS,
@@ -441,12 +453,22 @@ export const SCANNING_TITLES: ReadonlySet<string> = new Set([
   'Missing origin verification in `postMessage` handler',
   'Workflow does not contain permissions',
   'Bad HTML filtering regexp',
-  'Incomplete multi-character sanitization'
+  'Incomplete multi-character sanitization',
+  'Incomplete URL substring sanitization',
+  'Replacement of a substring with itself',
+  'Incomplete regular expression for hostnames',
+  'Incomplete string escaping or encoding'
 ])
 
 /** PR 检查列表中的已知应用检查名称；只完整匹配，不翻译任意工作流或检查名。 */
 export const PULL_CHECK_TITLE_SELECTOR = '[data-listview-component="items-list"] [data-listview-item-title-container] > h4'
-export const PULL_CHECK_TITLES: ReadonlySet<string> = new Set(['Cursor Security Agent: Security Reviewer'])
+export const PULL_CHECK_TITLES: ReadonlySet<string> = new Set([
+  'Cursor Security Agent: Security Reviewer',
+  'GitHub Advanced Security',
+  'GitHub Advanced Security / CodeQL',
+  'GitHub Advanced Security / Trivy',
+  'GitHub Advanced Security / zizmor'
+])
 
 /**
  * 重新进入区域：忽略区域内由 GitHub 生成的界面块，照常翻译（其中再命中忽略规则的仍跳过）。

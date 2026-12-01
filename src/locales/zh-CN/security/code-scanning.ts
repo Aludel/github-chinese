@@ -22,6 +22,11 @@ const TRIVY_SEVERITY: Readonly<Record<string, string>> = {
 export default {
   static: {
     // 列表与工具状态
+    "There aren't any code scanning alerts yet": '暂无代码扫描警报',
+    'There aren’t any code scanning alerts yet': '暂无代码扫描警报',
+    "As alerts are created, they'll appear here.": '创建的警报会显示在这里。',
+    'As alerts are created, they’ll appear here.': '创建的警报会显示在这里。',
+    'This snippet is too large to be displayed. This may be because it is minified.': '此代码片段过大，无法显示。可能是因为它经过了压缩。',
     'Automatically detect vulnerabilities in your code.': '自动检测代码中的漏洞。',
     // Configure tools … Learn more about <Code Scanning>
     'Configure tools that integrate with Code Scanning to keep the quality of your code under control. Learn more about':
@@ -317,6 +322,7 @@ export default {
     security: '安全',
     vulnerability: '漏洞',
     correctness: '正确性',
+    actions: '操作',
     // 前置短语后接分支链接；translateRaw 会保留原文结尾空格。
     // 其他区域也出现的同形文字，本区域内单独生效
     'Code Scanning': '代码扫描',
@@ -339,6 +345,13 @@ export default {
     'Workflow does not contain permissions': '工作流未声明权限',
     'Bad HTML filtering regexp': 'HTML 过滤正则表达式不当',
     'Incomplete multi-character sanitization': '多字符净化不完整',
+    'Incomplete URL substring sanitization': 'URL 子字符串净化不完整',
+    'Replacement of a substring with itself': '将子字符串替换为其自身',
+    'Incomplete regular expression for hostnames': '主机名正则表达式不完整',
+    'Incomplete string escaping or encoding': '字符串转义或编码不完整',
+    'This string may still contain <script, which may cause an HTML element injection vulnerability.':
+      '此字符串可能仍包含 <script，这可能导致 HTML 元素注入漏洞。',
+    'This does not escape backslash characters in the input.': '这不会转义输入中的反斜杠字符。',
     'A property name to write to depends on a user-provided value.': '要写入的属性名称取决于用户提供的值。',
     'A property name to write to depends on a': '要写入的属性名称取决于',
     'user-provided value': '用户提供的值',
@@ -384,6 +397,18 @@ export default {
     'GitHub Desktop': 'GitHub 桌面版'
   },
   contextual: [
+    [
+      '.cs-message',
+      {
+        'can be anywhere in the URL, and arbitrary hosts may come before or after it.':
+          '可能出现在 URL 中的任意位置，其前后可能包含任意主机名。',
+        "' can be anywhere in the URL, and arbitrary hosts may come before or after it.":
+          "' 可能出现在 URL 中的任意位置，其前后可能包含任意主机名。"
+      }
+    ],
+    // 同一卡片可重复出现带 details 位置弹窗的消息，不能把弹窗内容合并进诊断句。
+    ['.cs-message', { 'This string, which is used as a regular expression': '此字符串在' }],
+    ['.cs-message summary.code-scanning-related-location-summary', { here: '此处' }],
     // CodeQL 生成的诊断卡片；不对自定义扫描输出、构建日志或配置标识作通用翻译。
     [
       'toggle-message h4, toggle-message .cs-status-message',
@@ -408,6 +433,16 @@ export default {
     ['message-list [data-target="message-list.less"]', { less: '更少' }]
   ],
   regexp: [
+    [
+      /^, has an unescaped '([^']+)' before '([^']+)', so it might match more hosts than expected\.$/,
+      '用作正则表达式，其中“$2”前的“$1”未经转义，因此可能匹配比预期更多的主机。'
+    ],
+    [/^This replaces '([^']*)' with itself\.$/, '这会将“$1”替换为其自身。'],
+    [/^This replaces only the first occurrence of "([^"]*)"\.$/, '这仅替换“$1”的首次出现。'],
+    [
+      /^This string, which is used as a regular expression here, has an unescaped '([^']+)' before '([^']+)', so it might match more hosts than expected\.$/,
+      '此字符串在这里用作正则表达式，其中“$2”前的“$1”未经转义，因此可能匹配比预期更多的主机。'
+    ],
     [/^Fixed in branch$/, '已修复于分支'],
     // 代码扫描时间线把文件位置与固定连接词放在同一个文本节点；保留文件位置，只翻译连接词。
     [/^(.+\.[^ ]+:\d+) on branch$/, '$1 位于分支'],
@@ -467,6 +502,20 @@ export default {
   ],
   // 被元素拆开的整句（结构见 code-scanning-shared、code-scanning-development-section 组件源码）
   inline: [
+    [
+      "'{}' can be anywhere in the URL, and arbitrary hosts may come before or after it.",
+      '“{}”可能出现在 URL 中的任意位置，其前后可能包含任意主机名。'
+    ],
+    [
+      'This string may still contain {}, which may cause an HTML element injection vulnerability.',
+      '此字符串可能仍包含 {}，这可能导致 HTML 元素注入漏洞。'
+    ],
+    ['This replaces {} with itself.', '这会将 {} 替换为其自身。'],
+    ['This replaces only the first occurrence of {}.', '这仅替换 {} 的首次出现。'],
+    [
+      'This string, which is used as a regular expression here, has an unescaped {} before {}, so it might match more hosts than expected.',
+      '此字符串在这里用作正则表达式，其中 {} 在 {} 之前且未经转义，因此可能匹配比预期更多的主机。'
+    ],
     // Trivy 的完整六行标准消息；br 与公告链接均保留，不逐行泛化扫描器输出。
     [
       /^Package: ([^ ]+)\{\}Installed Version: ([^ ]+)\{\}Vulnerability (CVE-[0-9]{4}-[0-9]+)\{\}Severity: (UNKNOWN|LOW|MEDIUM|HIGH|CRITICAL)\{\}Fixed Version: ([^ ]+)\{\}Link: \{\}$/,

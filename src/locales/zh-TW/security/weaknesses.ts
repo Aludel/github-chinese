@@ -4,9 +4,12 @@ import type { PageDictionary } from '../../../core/types'
 export default {
   contextual: [
     [
-      'details[data-component="AlertMetadataDetails"] a[href^="https://cwe.mitre.org/data/definitions/"]',
+      'details[data-component="AlertMetadataDetails"] a[href^="https://cwe.mitre.org/data/definitions/"], .js-repository-advisory-details details[name="cwe_summary"] h4 > a[href^="/advisories?query=cwe"], .js-cwe-link[data-cwe-id][data-cwe-name] > span.color-fg-default',
       {
         'Improper Input Validation': '輸入驗證不當',
+        'Improper Authentication': '身分驗證不當',
+        'Improper Neutralization of Special Elements used in a Command': '命令中的特殊元素處理不當',
+        'Untrusted Search Path': '不受信任的搜尋路徑',
         'Improper Limitation of a Pathname to a Restricted Directory': '未正確將路徑名稱限制於受限目錄內',
         'Improper Resolution of Path Equivalence': '路徑等價關係解析不當',
         'Improper Link Resolution Before File Access': '存取檔案前連結解析不當',
@@ -83,8 +86,14 @@ export default {
       }
     ],
     [
-      'details[data-component="AlertMetadataDetails"] > div[data-component="Stack"] > span[data-view-component="true"]',
+      'details[data-component="AlertMetadataDetails"] > div[data-component="Stack"] > span[data-view-component="true"], .js-repository-advisory-details details[name="cwe_summary"] > div > span[data-view-component="true"]',
       {
+        'When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.':
+          '當參與者聲稱具有某個身分時，產品未證實或未充分證實此聲稱屬實。',
+        "The product searches for critical resources using an externally-supplied search path that can point to resources that are not under the product's direct control.":
+          '產品使用外部提供的搜尋路徑尋找關鍵資源，而該路徑可能指向不受產品直接控制的資源。',
+        'The product constructs all or part of a command using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the intended command when it is sent to a downstream component.':
+          '產品使用來自上游元件且受外部影響的輸入建構命令的全部或部分內容，但未處理或未正確處理可能改變傳送至下游元件的預期命令的特殊元素。',
         'The product receives input or data, but it does not validate or incorrectly validates that the input has the properties that are required to process the data safely and correctly.':
           '產品接收輸入或資料，但未驗證或未正確驗證輸入是否具備安全且正確處理資料所需的屬性。',
         'The product uses external input to construct a pathname that is intended to identify a file or directory that is located underneath a restricted parent directory, but the product does not properly neutralize special elements within the pathname that can cause the pathname to resolve to a location that is outside of the restricted directory.':

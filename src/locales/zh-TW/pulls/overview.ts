@@ -60,6 +60,7 @@ export default {
     // 概述頁活動篩選器標題和輔助標籤含有完整時間範圍
     'Activity (since this pull request was created)': '活動（自此拉取請求建立以來）',
     'Activity (since you last interacted)': '活動（自你上次互動以來）',
+    'Activity (since marked ready for review)': '活動（自標記為可供審查以來）',
     'Filter activity: Since this pull request was created': '篩選活動：自此拉取請求建立以來',
     'Filter activity: Since you last interacted': '篩選活動：自你上次互動以來',
     // 连接两个分句的 - 译作——
@@ -164,6 +165,34 @@ export default {
     'Copilot couldn’t regenerate this summary. The previous summary is shown.': 'Copilot 無法重新產生此摘要。目前顯示的是先前的摘要。'
   },
   scoped: {
+    'since your last review': '自你上次審查以來',
+    'Activity (since your last review)': '活動（自你上次審查以來）',
+    'Searching for the missing semicolon...': '正在尋找遺失的分號...',
+    'Searching for the missing semicolon…': '正在尋找遺失的分號…',
+    "These are not the commits you're looking for...": '這些不是你要找的提交...',
+    'These are not the commits you’re looking for...': '這些不是你要找的提交...',
+    "These are not the commits you're looking for…": '這些不是你要找的提交…',
+    'These are not the commits you’re looking for…': '這些不是你要找的提交…',
+    'Reading between the diffs...': '正在細讀差異...',
+    'Reading between the diffs…': '正在細讀差異…',
+    'Asking git log --oneline for the meaning of life...': '正在向 git log --oneline 詢問生命的意義...',
+    'Asking git log --oneline for the meaning of life…': '正在向 git log --oneline 詢問生命的意義…',
+    '(actions)': '（動作）',
+    '(pull_request)': '（拉取請求）',
+    'No findings': '未發現問題',
+    'There are no findings for this pull request': '此拉取請求未發現問題',
+    'No findings need your attention': '沒有需要你關注的問題',
+    'There are no higher-severity findings for this pull request.': '此拉取請求中沒有較高嚴重性的問題。',
+    'View other findings': '查看其他問題',
+    'Lower-severity': '較低嚴重性',
+    'Agentic Commands': '智能體命令',
+    'PR Specification Reviewer': 'PR 規範審查者',
+    'This finding has been addressed': '此發現已處理',
+    "This finding won't be addressed": '不會處理此發現',
+    'This finding is incorrect or unhelpful': '此發現不正確或沒有幫助',
+    'May degrade maintainability or performance': '可能降低可維護性或效能',
+    'Not ready to approve': '尚無法核准',
+    'Block author': '封鎖作者',
     unresolved: '未解決',
     // 功能预览
     'Try Overview': '試用總覽',
@@ -249,6 +278,7 @@ export default {
     [
       '[class*="titleDescription__"]',
       {
+        '— No new alerts in code changed by this pull request': '— 此拉取請求變更的程式碼中沒有新警示',
         '— Supply chain scan completed': '— 供應鏈掃描已完成',
         '— Security review completed': '— 安全性審查已完成',
         '— Waiting for status to be reported': '— 正在等待回報狀態',
@@ -260,12 +290,15 @@ export default {
     ]
   ],
   regexp: [
+    // GitHub 的活动加载提示存在直引号与弯引号变体，按完整固定句匹配。
+    [/^Checking whether ["“”'‘’]works on my machine["“”'‘’] applies here(\.{2,3}|…)$/, '正在檢查「在我的電腦上可以執行」是否適用於此$1'],
     [/^last updated ([\d,]+) threads?$/, '最近更新了 $1 個討論串'],
     [
-      /^([\d,]+) unresolved(?: comments?)?(?:\. (Collapse|Expand) comments)?$/,
+      /^([\d,]+) (?:unresolved(?: comments?)?|open comments?)(?:\. (Collapse|Expand) comments)?$/,
       (_, count, action) => `${count} 則未解決的留言${action ? `。${action === 'Collapse' ? '摺疊' : '展開'}留言` : ''}`
     ],
     // 迷你合并状态
+    [/^\(([\d,]+) comments?\)$/, '（$1 則留言）'],
     [/^(\d+) of (\d+) approvals$/, '$1/$2 個核准'],
     [/^(\d+) of (\d+) required approvals received$/, '已取得 $1/$2 個必要的核准'],
     [/^(\d+) of (\d+) reviews approved$/, '$1/$2 個審查已核准'],

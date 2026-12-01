@@ -139,11 +139,17 @@ export default {
     'GitHub Actions': 'GitHub 操作'
   },
   inline: [
+    // 检测工具名由 strong 包装，日期与许可证同处尾部文本节点。
+    [
+      new RegExp(`^\\{\\} · \\{\\} · Detected by \\{\\} on (${DATE_SOURCE})(?: · (.+))?$`),
+      (_, date, license) => `{} · {} · 由 {} ${joinCjk('检测于', translateTime(date))}${license ? ` · ${license}` : ''}`
+    ],
     // 状态前可能带 SVG 图标；只调整文字，保留提交链接与时间元素
     ['{} Dependency file check in progress for commit {}…', '{} 正在检查提交 {} 的依赖文件…'],
     ['Dependency file check in progress for commit {}…', '正在检查提交 {} 的依赖文件…']
   ],
   regexp: [
+    [new RegExp(`^Detected by dependabot on (${DATE_SOURCE})$`), (_, date) => joinCjk('由 Dependabot 检测于', translateTime(date))],
     [/^Dependency file checks? (?:has|have) ([\d,]+) errors?\.$/, '依赖文件检查发现 $1 个错误。'],
     [/^([\d,]+) errors?$/, '$1 个错误'],
     [

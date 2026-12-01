@@ -94,6 +94,13 @@ function composerRule(rule: RegExpRule): RegExpRule {
  */
 export default {
   static: {
+    // 任务列表、筛选器与升级提示
+    'No active sessions': '没有活动会话',
+    'Search authors...': '搜索作者...',
+    'Exclude author': '排除作者',
+    'Do more with Copilot': '用 Copilot 完成更多工作',
+    'Make Copilot a full development partner in your GitHub workflow. Upgrade to unlock more powerful tools, skills, and MCP on the web and on mobile, plus more credits to use wherever you work.':
+      '让 Copilot 成为 GitHub 工作流中的全能开发伙伴。升级以解锁网页端和移动端更强大的工具、技能和 MCP，并获得更多额度，随时随地开展工作。',
     // 会话类型与客户端
     'Cloud agents': '云端智能体',
     'Cloud session': '云端会话',
@@ -125,6 +132,16 @@ export default {
     'Explain this repository and help me understand the codebase': '解释此存储库并帮我理解代码库',
     'Analyze test coverage and add missing tests': '分析测试覆盖率并补充缺失的测试',
     'Create a detailed implementation plan for a feature': '为某个功能制定详细的实现计划',
+    // Cloud agent 任务页的自动计划步骤
+    'Inspect current checkout and recent commits': '检查当前检出内容和最近的提交',
+    'Verify commit-message workflow implementation': '验证提交消息工作流实现',
+    'Report Agent Merge outcome': '报告智能体合并结果',
+    'Confirm published merge commit and clean worktree': '确认已发布的合并提交和干净的工作树',
+    'Finalize merge commit with resolved checksums': '使用已解决的校验和完成合并提交',
+    'Review merged changes before committing': '提交前审查已合并的更改',
+    'Run pipeline configuration tests': '运行流水线配置测试',
+    'Verify conflict resolution and merge state': '验证冲突解决情况和合并状态',
+    'Compare dependency versions on both merge sides': '比较合并两侧的依赖版本',
     'Coding task prompt': '编程任务提示',
     'What would you like to do next?': '接下来想做什么？',
     'Setting up your cloud session…': '正在设置云端会话…',
@@ -614,6 +631,14 @@ export default {
     'Could not save your dismissal.': '无法保存关闭操作。'
   },
   scoped: {
+    Type: '类型',
+    Exclude: '排除',
+    Is: '是',
+    'Newest first': '从新到旧',
+    'Oldest first': '从旧到新',
+    Me: '我',
+    'Signed-in user': '已登录用户',
+    Export: '导出',
     // 会话状态与筛选
     Done: '已完成',
     Failed: '失败',

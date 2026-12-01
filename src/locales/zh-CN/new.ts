@@ -36,6 +36,13 @@ const VISIBILITY_VERB: Readonly<Record<string, string>> = {
  */
 const base = {
   static: {
+    'Choose hash algorithm': '选择哈希算法',
+    'Choose how Git identifies objects in this repository. This cannot be changed after creation.':
+      '选择 Git 标识此存储库中对象的方式。创建后无法更改。',
+    'The default, supported by all Git versions andtools.': '默认选项，所有 Git 版本和工具均支持。',
+    'The default, supported by all Git versions and tools.': '默认选项，所有 Git 版本和工具均支持。',
+    'More secure, but requires Git 2.30 or later andcompatible tools.': '更安全，但需要 Git 2.30 或更高版本及兼容工具。',
+    'More secure, but requires Git 2.30 or later and compatible tools.': '更安全，但需要 Git 2.30 或更高版本及兼容工具。',
     // 创建组织后的等待页
     'Creating your organization': '正在创建组织',
     'You will continue automatically when your organization is ready.': '组织就绪后将自动继续。',

@@ -2,6 +2,7 @@ import type { PageDictionary } from '../../core/types'
 import { mergeDictionaries } from './helpers'
 import advisories from './security/advisories'
 import advisoryForm from './security/advisory-form'
+import advisoryDatabase from './security/advisory-database'
 import alerts from './security/alerts'
 import codeScanning from './security/code-scanning'
 import cvss from './security/cvss'
@@ -16,6 +17,7 @@ export default mergeDictionaries(
   overview,
   alerts,
   advisories,
+  advisoryDatabase,
   advisoryForm,
   cvss,
   cvssCalculator,

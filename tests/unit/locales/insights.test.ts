@@ -259,6 +259,10 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   // 依赖项关系图
   {
+    hits: [['Detected by dependabot on Nov 25, 2026', `由 Dependabot 检测于 ${day(2026, 11, 25)}`]],
+    misses: ['Detected by dependabot on tomorrow']
+  },
+  {
     hits: [
       ['Dependency file checks have 3 errors.', '依赖文件检查发现 3 个错误。'],
       ['Dependency file check has 1 error.', '依赖文件检查发现 1 个错误。']
@@ -397,6 +401,18 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['Many Clones']
   },
   // 存储库洞察概览
+  {
+    hits: [['100% of Copilot-reviewed PRs', '100% 的 Copilot 已审查 PR']],
+    misses: ['100 of Copilot-reviewed PRs', 'many% of Copilot-reviewed PRs']
+  },
+  {
+    hits: [['0.9% of merged PRs', '0.9% 的已合并 PR']],
+    misses: ['0.9% of open PRs', '0.9 of merged PRs']
+  },
+  {
+    hits: [['30 of 33 comments', '33 条评论中的 30 条']],
+    misses: ['many of 33 comments']
+  },
   {
     hits: [
       ['33 PRs merged · 196 opened', '33 个 PR 已合并 · 196 个已创建'],

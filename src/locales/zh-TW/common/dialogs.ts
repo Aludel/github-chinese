@@ -130,7 +130,7 @@ export default {
     'Working from home': '在家工作',
     Focusing: '專注中',
 
-    // 功能预览对话框（功能说明在 .markdown-body 内，不翻译）
+    // 功能预览对话框（原生说明区由翻译器验证标签面板关联后放行）
     'Feature Preview': '功能預覽',
     'Get early access to new features and give feedback': '搶先體驗新功能並提供意見回饋',
     'Available Feature Previews': '可用的功能預覽',
@@ -412,6 +412,13 @@ export default {
     'Submit form': '送出表單',
     'Submit input': '送出輸入內容'
   },
+  contextual: [['[role="tabpanel"][id$="-panel-command_palette"] .markdown-body', { 'macOS:': 'macOS：', 'other:': '其他系統：' }]],
+  inline: [
+    [
+      'Simply type {} on Issues, PRs and Discussions to check out a list of available commands!',
+      '只要在議題、PR 和討論中輸入 {}，即可查看可用命令清單！'
+    ]
+  ],
   regexp: [
     // 快捷键提示：头部按钮与工具提示（g then d、(g then d)、(control shift l)）
     [new RegExp(`^\\((${HINT_SOURCE})\\)$`), (_, hint) => hintParens(hint)],

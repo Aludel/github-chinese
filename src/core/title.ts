@@ -146,7 +146,24 @@ export function translateTitleText(
   pathname = '',
   hostname = 'github.com'
 ): string {
+  // 高级搜索沿用站点后备标题；按路由补出语义标题，账号页的同一后备标题仍保持原样。
+  if (/^\/search\/advanced\/?$/.test(pathname) && title.split(TITLE_SEPARATOR).length === 2) {
+    const [site, tagline] = title.split(TITLE_SEPARATOR).map(normalizeText)
+    if (site === SITE_SEGMENT && HOMEPAGE_TAGLINES.has(tagline ?? '')) {
+      const translated = translate('Advanced search')
+      if (translated) return `${translated}${TITLE_SEPARATOR}${SITE_SEGMENT}`
+    }
+  }
   const segments = title.split(TITLE_SEPARATOR)
+  // 系统 Dependabot 工作流的名称固定；同名的普通工作流仍受用户内容标题规则保护。
+  if (
+    /^\/[^/]+\/[^/]+\/actions\/workflows\/dependabot\/dependabot-updates\/?$/.test(pathname) &&
+    contentLength(segments) === 1 &&
+    normalizeText(segments[0] ?? '') === 'Dependabot Updates'
+  ) {
+    const translated = translate('Dependabot updates.')?.replace(/[.。]$/, '')
+    if (translated) return [translated, ...segments.slice(1)].join(TITLE_SEPARATOR)
+  }
   const isUser = userSegment(segments, pathname, hostname)
   return segments
     .map((segment, i) => {

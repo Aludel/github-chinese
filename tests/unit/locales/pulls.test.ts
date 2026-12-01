@@ -4,8 +4,18 @@ import { createMatcher, normalizeText } from '../../../src/core/matcher'
 import { createTranslator, type Translator } from '../../../src/core/translator'
 import type { PageDictionary, PageKey } from '../../../src/core/types'
 import { zhCN } from '../../../src/locales/zh-CN/index'
+import {
+  escapeRegExp as escapePullDashboardCn,
+  inboxSectionSource as inboxSectionSourceCn
+} from '../../../src/locales/zh-CN/pulls/dashboard'
+import { escapeRegExp as escapePullStatusCn } from '../../../src/locales/zh-CN/pulls/list'
 import pulls from '../../../src/locales/zh-CN/pulls'
 import { zhTW } from '../../../src/locales/zh-TW/index'
+import {
+  escapeRegExp as escapePullDashboardTw,
+  inboxSectionSource as inboxSectionSourceTw
+} from '../../../src/locales/zh-TW/pulls/dashboard'
+import { escapeRegExp as escapePullStatusTw } from '../../../src/locales/zh-TW/pulls/list'
 
 /** 以通用类型访问词条，便于用任意字符串取值 */
 const dict: PageDictionary = pulls
@@ -768,7 +778,8 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   {
     hits: [
       ['Sort comments: Oldest', '评论排序：最早'],
-      ['Sort activity: Newest', '活动排序：最新']
+      ['Sort activity: Newest', '活动排序：最新'],
+      ['Sort comments: Code order', '评论排序：代码顺序']
     ],
     misses: ['Sort comments: Popular']
   },
@@ -1116,6 +1127,23 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   // checks
   {
     hits: [
+      ['on: dynamic', '针对：动态工作流'],
+      ['on: pull_request', '针对：拉取请求'],
+      ['on: push', '针对：推送']
+    ],
+    misses: ['on: custom_event', 'on: unknown']
+  },
+  { hits: [['0 errors / 0 warnings', '0 个错误 / 0 个警告']], misses: ['errors / warnings'] },
+  { hits: [['Build #42 succeeded', 'Build #42 已成功']], misses: ['not succeeded yet', 'Build #42 failed'] },
+  {
+    hits: [
+      ['1 configuration not found', '未找到 1 个配置'],
+      ['— 3 configurations not found', '— 未找到 3 个配置']
+    ],
+    misses: ['configuration not found', '1 configuration missing']
+  },
+  {
+    hits: [
       ['This check passed', '此检查已通过'],
       ['This job was skipped', '此作业已跳过'],
       ['This check had a startup failure', '此检查启动失败'],
@@ -1167,7 +1195,14 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['No commits between these branches']
   },
 
-  // overview：迷你合并状态
+  // overview：活动加载提示与迷你合并状态
+  {
+    hits: [
+      ['Checking whether “works on my machine“ applies here...', '正在检查“在我机器上能运行”是否适用于此...'],
+      ['Checking whether "works on my machine" applies here…', '正在检查“在我机器上能运行”是否适用于此…']
+    ],
+    misses: ['Checking whether works on my machine applies here...', 'Checking whether “works on your machine“ applies here...']
+  },
   {
     hits: [
       ['last updated 3 threads', '最近更新了 3 个线程'],
@@ -1180,10 +1215,19 @@ const REGEXP_CASES: readonly RegExpCase[] = [
       ['3 unresolved', '3 条未解决的评论'],
       ['3 unresolved. Expand comments', '3 条未解决的评论。展开评论'],
       ['3 unresolved comments', '3 条未解决的评论'],
+      ['1 open comment', '1 条未解决的评论'],
+      ['4 open comments. Expand comments', '4 条未解决的评论。展开评论'],
       ['1 unresolved comment', '1 条未解决的评论'],
       ['1 unresolved. Collapse comments', '1 条未解决的评论。折叠评论']
     ],
     misses: ['many unresolved', '3 unresolved alerts', '3 unresolved. Expand checks']
+  },
+  {
+    hits: [
+      ['(4 comments)', '（4 条评论）'],
+      ['(1 comment)', '（1 条评论）']
+    ],
+    misses: ['(comments)', '(4 comment threads)']
   },
   { hits: [['2 of 3 approvals', '2/3 个批准']], misses: ['2 of 3 approvals pending'] },
   {
@@ -1857,11 +1901,38 @@ const HITS = REGEXP_CASES.flatMap(item => item.hits)
 const MISSES = REGEXP_CASES.flatMap(item => item.misses)
 const RULES = dict.regexp ?? []
 
+const ESCAPE_REGEXP_CASES = [
+  ['简体拉取请求分区', escapePullDashboardCn],
+  ['繁体拉取请求分区', escapePullDashboardTw],
+  ['简体拉取请求状态', escapePullStatusCn],
+  ['繁体拉取请求状态', escapePullStatusTw]
+] as const
+
 function firstRule(input: string): number {
   return RULES.findIndex(([pattern]) => pattern.test(input))
 }
 
 describe('pulls 正则词条', () => {
+  it.each(ESCAPE_REGEXP_CASES)('%s 的动态正则片段完整转义反斜杠、重复元字符与引号', (_, escapeRegExp) => {
+    const input = "a\\b''..()[]{}+?^$|"
+    const pattern = new RegExp(`^${escapeRegExp(input)}$`)
+    expect(pattern.test(input)).toBe(true)
+    expect(pattern.test("ab''..()[]{}+?^$|")).toBe(false)
+    expect(pattern.test("a\\b''xx()[]{}+?^$|")).toBe(false)
+  })
+
+  it.each([
+    ['简体拉取请求分区', inboxSectionSourceCn],
+    ['繁体拉取请求分区', inboxSectionSourceTw]
+  ] as const)('%s 的动态分区名支持重复直 / 弯撇号并转义其他元字符', (_, makeSource) => {
+    const source = makeSource("a\\b''..()[]{}+?^$|")
+    const pattern = new RegExp(`^${source}$`)
+    expect(pattern.test("a\\b''..()[]{}+?^$|")).toBe(true)
+    expect(pattern.test('a\\b’’..()[]{}+?^$|')).toBe(true)
+    expect(pattern.test("a\\b'’..()[]{}+?^$|")).toBe(true)
+    expect(pattern.test("a\\b'x..()[]{}+?^$|")).toBe(false)
+  })
+
   it.each(HITS)('%s → %s', (input, expected) => {
     expect(dict.static?.[input]).toBeUndefined()
     expect(dict.scoped?.[input]).toBeUndefined()
@@ -2075,6 +2146,7 @@ describe('pulls 静态词条', () => {
     ['Mark ready for review', '标记为可供审查'],
     ['Close pull request', '关闭拉取请求'],
     ['Copy head branch name to clipboard', '复制头部分支名称到剪贴板'],
+    ['Copy head branch name', '复制头部分支名称'],
     ["You can't remove the currently viewed pull request", '无法从堆栈中删除当前查看的拉取请求'],
     // mergebox
     ['Merge pull request', '合并拉取请求'],

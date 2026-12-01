@@ -9,12 +9,15 @@ import issues from '../../../src/locales/zh-CN/issues'
 import { LABEL_SUGGESTION_IGNORE } from '../../../src/locales/zh-CN/issues/filter'
 import { labelName } from '../../../src/locales/zh-CN/issues/labels'
 import { formatDate } from '../../../src/locales/zh-CN/helpers'
-import { joinName } from '../../../src/locales/zh-CN/issues/list'
+import { escapeRegExp as escapeIssueStatusCn, joinName } from '../../../src/locales/zh-CN/issues/list'
+import { escapeRegExp as escapeMilestoneCn } from '../../../src/locales/zh-CN/issues/milestones'
 import pulls from '../../../src/locales/zh-CN/pulls'
 import { zhCN } from '../../../src/locales/zh-CN/index'
 import { zhTW } from '../../../src/locales/zh-TW/index'
 import { LABEL_SUGGESTION_IGNORE as TW_LABEL_SUGGESTION_IGNORE } from '../../../src/locales/zh-TW/issues/filter'
 import { labelName as twLabelName } from '../../../src/locales/zh-TW/issues/labels'
+import { escapeRegExp as escapeIssueStatusTw } from '../../../src/locales/zh-TW/issues/list'
+import { escapeRegExp as escapeMilestoneTw } from '../../../src/locales/zh-TW/issues/milestones'
 
 /** 以通用类型访问词条，便于用任意字符串取值 */
 const dict: PageDictionary = issues
@@ -1364,11 +1367,26 @@ const HITS = REGEXP_CASES.flatMap(item => item.hits)
 const MISSES = REGEXP_CASES.flatMap(item => item.misses)
 const RULES = dict.regexp ?? []
 
+const ESCAPE_REGEXP_CASES = [
+  ['简体议题状态', escapeIssueStatusCn],
+  ['繁体议题状态', escapeIssueStatusTw],
+  ['简体里程碑错误', escapeMilestoneCn],
+  ['繁体里程碑错误', escapeMilestoneTw]
+] as const
+
 function firstRule(input: string): number {
   return RULES.findIndex(([pattern]) => pattern.test(input))
 }
 
 describe('issues 正则词条', () => {
+  it.each(ESCAPE_REGEXP_CASES)('%s 的动态正则片段完整转义反斜杠、重复元字符与引号', (_, escapeRegExp) => {
+    const input = "a\\b''..()[]{}+?^$|"
+    const pattern = new RegExp(`^${escapeRegExp(input)}$`)
+    expect(pattern.test(input)).toBe(true)
+    expect(pattern.test("ab''..()[]{}+?^$|")).toBe(false)
+    expect(pattern.test("a\\b''xx()[]{}+?^$|")).toBe(false)
+  })
+
   it.each(HITS)('%s → %s', (input, expected) => {
     expect(dict.static?.[input]).toBeUndefined()
     expect(dict.scoped?.[input]).toBeUndefined()
@@ -1616,6 +1634,7 @@ describe('issues 页面词条', () => {
     ['React', '添加反应'],
     ['closed this as', '将此议题关闭为'],
     ['added', '添加了'],
+    ['created', '创建了'],
     ['in', '于'],
     ['blocked', '阻止了'],
     ['temporarily blocked', '暂时阻止了'],
@@ -2205,6 +2224,9 @@ const GAP_CASES: readonly (readonly [string, string, string])[] = [
   // create
   ['Submit new issue', '提交新议题', '送出新議題'],
   ['issue form', '议题表单', '議題表單'],
+  ['Effort:', '工作量：', '工作量：'],
+  ['Start date:', '开始日期：', '開始日期：'],
+  ['Target date:', '目标日期：', '目標日期：'],
   ['Template name', '模板名称', '範本名稱'],
   ['Documentation has changed since you last contributed', '自你上次贡献以来文档已更改', '自你上次貢獻以來說明文件已變更'],
   ['. Take a look before submitting an issue:', '。提交议题前请先查看：', '。送出議題前請先查看：'],

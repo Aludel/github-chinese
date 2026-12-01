@@ -90,6 +90,11 @@ function runCount(count: string, results: string): string {
 
 export default {
   static: {
+    'Showing all updates from Dependabot. Learn about Dependabot updates.': '顯示 Dependabot 的所有更新。瞭解 Dependabot 更新。',
+    'Showing all updates from Dependabot.': '顯示 Dependabot 的所有更新。',
+    'Learn about Dependabot updates.': '瞭解 Dependabot 更新。',
+    'Showing all updates from Dependabot. Learn about': '顯示 Dependabot 的所有更新。瞭解',
+    'Dependabot updates.': 'Dependabot 更新。',
     // 侧栏
     'Show more workflows...': '顯示更多工作流程...',
     'Show more workflows…': '顯示更多工作流程…',
@@ -420,6 +425,12 @@ export default {
     'Talk to us': '聯絡我們'
   },
 
+  contextual: [
+    [
+      'a[href$="/actions/workflows/dependabot/dependabot-updates"] [data-sidebar-collapse-content], body:has(a[aria-current="page"][href$="/actions/workflows/dependabot/dependabot-updates"]) :is([data-component="PH_Title"], [class*="MainContent__"] strong)',
+      { 'Dependabot Updates': 'Dependabot 更新' }
+    ]
+  ],
   regexp: [
     // 运行条目的无障碍名称
     [

@@ -13,6 +13,7 @@ import type { HealthCache } from './accelerate-health'
 import {
   encodePath,
   fetchFile,
+  createByteBudget,
   FETCH_CONCURRENCY,
   FolderError,
   listFolder,
@@ -280,10 +281,22 @@ function sampleLink(owner: string, repo: string): AccelerableLink | undefined {
   return parseDownloadLink(`https://raw.githubusercontent.com/${encodePath(owner)}/${encodePath(repo)}/HEAD/README.md`)
 }
 
+/** ZIP 条目中的单个路径段；不允许 Windows 路径保留字符、控制字符或特殊路径段。 */
+function archiveSegment(segment: string): string {
+  const cleaned = segment.replace(/[\\/:*?"<>|\p{Cc}]+/gu, '_').trim()
+  return cleaned === '' || cleaned === '.' || cleaned === '..' ? '_' : cleaned
+}
+
+/** 将仓库路径变为安全的 ZIP 条目名；斜线保留为目录分隔符，反斜线始终当作文件名字符处理。 */
+export function archiveEntryName(root: string, relativePath: string): string {
+  const parts = relativePath.split('/').map(archiveSegment)
+  return [archiveSegment(root), ...parts].join('/')
+}
+
 /** 压缩包与根目录的名称：目录名，根目录为存储库名；Windows 保留字符换成 _ */
 export function archiveName(info: Pick<FolderInfo, 'repo' | 'path'>): string {
   const last = info.path.split('/').pop() || info.repo
-  return last.replace(/[\\/:*?"<>|\p{Cc}]+/gu, '_').trim() || 'folder'
+  return archiveSegment(last) || 'folder'
 }
 
 function isAbort(error: unknown): boolean {
@@ -695,14 +708,13 @@ export function createFolderDownload(doc: Document, deps: FolderDownloadDeps): F
     const via = await route(category, info, files[0]!)
     const prefix = info.path === '' ? '' : `${info.path}/`
     const entries: { name: string; data: Uint8Array }[] = []
-    let total = 0
+    const budget = createByteBudget(MAX_TOTAL_BYTES)
     view.setStatus(`0/${files.length}`)
     await runPool(files, via.kind === 'direct' ? FETCH_CONCURRENCY : ACCELERATED_CONCURRENCY, async path => {
       const request = fileRequest(info, path, via)
-      const data = await fetchFile(fetcher, request.url, request.init, signal)
-      total += data.length
-      if (total > MAX_TOTAL_BYTES) throw new FolderError('tooLarge')
-      entries.push({ name: `${name}/${path.startsWith(prefix) ? path.slice(prefix.length) : path}`, data })
+      const data = await fetchFile(fetcher, request.url, request.init, signal, budget)
+      const relativePath = path.startsWith(prefix) ? path.slice(prefix.length) : path
+      entries.push({ name: archiveEntryName(name, relativePath), data })
       view.setStatus(`${entries.length}/${files.length}`)
     })
     signal.throwIfAborted()

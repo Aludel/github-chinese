@@ -58,6 +58,14 @@ function statusName(name: string): string {
   return STATUS_NAME[name] ?? name
 }
 
+/** 状态菜单用遥测操作定位；创建弹窗的已选状态由专属状态图标定位，不依赖会被翻译的 aria-label。 */
+const STATUS_OPTION_SELECTOR =
+  'li:is([data-telemetry-action="issues.lifecycle.select_status"], [data-telemetry-action="issues.create.select_status"]) [data-component="ActionList.Item.Label"]'
+const STATUS_PICKER_TITLE_SELECTOR =
+  '[class*="pickerContentContainer__"]:has(> [class*="leadingIconContainer__"] > svg.octicon:is([class*="open__"], [class*="done__"], [class*="muted__"])) > [class*="title__"] > [class*="prc-Truncate-Truncate-"]'
+/** 详情页主标题与吸顶标题共用的状态名，不依赖会被翻译的按钮 aria-label。 */
+const STATUS_HEADER_NAME_SELECTOR = '[data-testid="header-state"][data-component="StateLabel"] > span'
+
 /** 前缀 + 状态名：状态名是界面文字或组织自定义名称，原文无引号，译文不加；与中文之间按 joinName 留空格 */
 function withStatus(prefix: string, name: string): string {
   return joinName(prefix, statusName(name))
@@ -440,6 +448,12 @@ export default {
     remaining: '剩餘',
     item: '項目'
   },
+  contextual: [
+    [STATUS_OPTION_SELECTOR, STATUS_NAME],
+    [STATUS_PICKER_TITLE_SELECTOR, STATUS_NAME],
+    [STATUS_HEADER_NAME_SELECTOR, STATUS_NAME]
+  ],
+  attributeRules: [[STATUS_PICKER_TITLE_SELECTOR, 'title', /^(.+)$/, (_, name: string) => statusName(name)]],
   regexp: [
     // 标签页标题片段：Issue #123
     [/^Issue #(\d+)$/, '議題 #$1'],

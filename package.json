@@ -1,6 +1,6 @@
 {
   "name": "github-chinese",
-  "version": "1.8.0",
+  "version": "1.8.5",
   "private": true,
   "type": "module",
   "description": "GitHub 界面中文化浏览器扩展（Chrome / Edge / Firefox / Safari）",
@@ -55,7 +55,7 @@
     "happy-dom": "^21.0.4",
     "magic-string": "^1.4.3",
     "prettier": "^3.9.10",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.72.0",

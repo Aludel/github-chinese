@@ -78,7 +78,7 @@ function movedText(from: string | undefined, to: string): string {
 }
 
 /** 排序依据 */
-const SORT_ORDER: Readonly<Record<string, string>> = { Oldest: '最早', Newest: '最新' }
+const SORT_ORDER: Readonly<Record<string, string>> = { Oldest: '最早', Newest: '最新', 'Code order': '代码顺序' }
 const SORT_SUBJECT: Readonly<Record<string, string>> = { comments: '评论', activity: '活动' }
 
 /**
@@ -466,7 +466,7 @@ export default {
     [/^Activity \((.+)\)$/, '活动 ($1)'],
     [/^Filter activity: (.+)$/, '筛选活动：$1'],
     [
-      /^Sort (comments|activity): (Oldest|Newest)$/,
+      /^Sort (comments|activity): (Oldest|Newest|Code order)$/,
       (_, subject, order) => `${SORT_SUBJECT[subject] ?? subject}排序：${SORT_ORDER[order] ?? order}`
     ],
     [/^Enter a value for (type|actor|since):\.$/, '请输入 $1: 的值。'],

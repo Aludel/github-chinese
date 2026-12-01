@@ -196,7 +196,10 @@ export default {
     'View last scan log': '查看上次掃描記錄',
     'View Code Scanning alerts': '查看程式碼掃描警示',
     'View CodeQL configuration': '查看 CodeQL 設定',
+    'View CodeQL workflow': '查看 CodeQL 工作流程',
     'Switch to advanced': '切換到進階設定',
+    'Switch to default': '切換到預設設定',
+    'Overriding an existing advanced setup': '覆寫現有進階設定',
     'Switch to a CodeQL workflow?': '切換到 CodeQL 工作流程？',
     'To switch to a workflow-based configuration, we must disable CodeQL first. CodeQL will stop analyzing code and resume once a valid workflow file is committed to the repository.':
       '若要切換到以工作流程為基礎的設定，我們必須先停用 CodeQL。CodeQL 會停止分析程式碼，待有效的工作流程檔案提交到儲存庫後再繼續。',
@@ -309,6 +312,8 @@ export default {
     'Scan for generic passwords': '掃描通用密碼',
     'New pattern': '新增模式',
     'Default setup': '預設設定',
+    'Advanced setup': '進階設定',
+    'advanced setup': '進階設定',
     'Set up': '設定',
     Advanced: '進階',
     'Query suites': '查詢套件',
@@ -392,6 +397,11 @@ export default {
   ],
   inline: [
     ['Added {}', '新增於{}'],
+    // 切换预设设定的警告：依次保留加粗的时间组件、进阶设定链接及预设设定的斜体强调。
+    [
+      'The last CodeQL analysis was {} via an {}. If you continue, {} setup will disable the advanced setup.',
+      '上次 CodeQL 分析於{}透過{}執行。如果繼續，{}設定將停用進階設定。'
+    ],
     // CodeQL 預設設定的實際宿主是帶文件連結的 span，保留連結節點及其目標。
     ['* These languages may {} for a successful setup.', '* 這些語言可能{}才能成功設定。'],
     ['Select the {} to run against your code', '選取要對你的程式碼執行的 {}'],

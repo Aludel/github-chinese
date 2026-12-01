@@ -35,6 +35,7 @@ const CLOSE_REASONS: ReadonlyMap<string, string> = new Map([
 ])
 
 const regexp: readonly RegExpRule[] = [
+  [/^Answered ([\d,]+) discussions? in this repository$/, '已在此儲存庫回答 $1 個討論'],
   // 详情（edited by X、Edited N times、N hidden items 由 common-ui 翻译）
   [/^Answered by ([^\s()]+)$/, '由 $1 回答'],
   // 头部状态标签的 title：Status: Closed as resolved（Status: Open 等由 common-ui 翻译）
@@ -195,6 +196,8 @@ export default {
       '議題和所有留言仍在複製到此討論串，請稍後再回來查看。'
   },
   scoped: {
+    'Marked an': '標記了一個',
+    created: '建立了',
     // 头部状态：Answered by <用户>（Answered 是链接，by 是单独的 span；Answered 由 common-ui 翻译）
     by: '回答者',
     Reopened: '已重新開啟',

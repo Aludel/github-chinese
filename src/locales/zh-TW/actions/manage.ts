@@ -63,6 +63,8 @@ function joinList(list: string): string {
 
 export default {
   static: {
+    'Text will be ignored since it is not supported in this tab:': '此分頁不支援文字，因此將忽略以下文字：',
+    'You could clear your search or try a different time period.': '你可以清除搜尋或嘗試其他時段。',
     // 缓存
     Caches: '快取',
     'Showing caches from all workflows.': '顯示所有工作流程的快取。',

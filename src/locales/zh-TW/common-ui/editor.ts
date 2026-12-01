@@ -186,6 +186,11 @@ export default {
     'Loading autocomplete suggestions…': '正在載入自動完成建議…',
     'Filter emoji': '篩選表情符號'
   },
+  contextual: [
+    // 只翻译已保存回复选择器中的预置项；引擎同时核对标题和正文预览的完整原文。
+    ['li[role="option"][class*="SavedReplies__"] [data-component="ActionList.Item.Label"]', { 'Duplicate issue': '重複議題' }],
+    ['li[role="option"][class*="SavedReplies__"] [data-component="ActionList.Description"]', { 'Duplicate of #': '重複於 #' }]
+  ],
   regexp: [
     [/^Markdown input: (edit|preview|hybrid) mode selected\.$/, (_, mode: string) => `Markdown 輸入：已選擇${MODES[mode]!}模式。`],
     // 标题级别按 Word 繁中的样式名写作「標題 2」

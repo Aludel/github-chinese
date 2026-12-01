@@ -10,10 +10,19 @@ import { CWE_FIXTURE } from '../../fixtures/security-cwe-audit-20261129'
 
 type Weakness = (typeof CWE_FIXTURE)[number]
 
-/** 后续 Trivy 警报展示了 CWE-119 的完整名称及实际截断名称，说明夹具仍是原采集的 72 项。 */
+/** 后续报告的名称变体及公告中的新增 CWE，原采集夹具仍保留 72 项。 */
 const REPORTED_TITLE_VARIANTS = [
   'Improper Restriction of Operations within the Bounds of a Memory Buffer',
-  'Improper Restriction of Operations within the Bounds of a Memory Buffe ...'
+  'Improper Restriction of Operations within the Bounds of a Memory Buffe ...',
+  'Improper Authentication',
+  'Improper Neutralization of Special Elements used in a Command',
+  'Untrusted Search Path'
+]
+
+const REPORTED_DESCRIPTIONS = [
+  'When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.',
+  'The product constructs all or part of a command using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the intended command when it is sent to a downstream component.',
+  "The product searches for critical resources using an externally-supplied search path that can point to resources that are not under the product's direct control."
 ]
 
 function escapeHtml(value: string): string {
@@ -94,7 +103,9 @@ describe.each([
     expect(Object.keys(locale.dictionary.contextual[0]![1]).sort()).toEqual(
       [...CWE_FIXTURE.map(entry => entry.title), ...REPORTED_TITLE_VARIANTS].sort()
     )
-    expect(Object.keys(locale.dictionary.contextual[1]![1]).sort()).toEqual(CWE_FIXTURE.map(entry => entry.description).sort())
+    expect(Object.keys(locale.dictionary.contextual[1]![1]).sort()).toEqual(
+      [...CWE_FIXTURE.map(entry => entry.description), ...REPORTED_DESCRIPTIONS].sort()
+    )
     const pages = detectPages(new URL('https://github.com/octo-org/hello-world/security/dependabot/1'))
     for (const title of REPORTED_TITLE_VARIANTS) expect(matcher.translate(title, ['common', 'repository', 'issues'])).toBeUndefined()
     for (const weakness of CWE_FIXTURE) {

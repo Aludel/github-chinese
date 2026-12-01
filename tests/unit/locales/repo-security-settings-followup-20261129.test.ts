@@ -21,6 +21,11 @@ const STRINGS = [
   ['Edit dependabot.yml', '编辑 dependabot.yml', '編輯 dependabot.yml'],
   ['Enter rule name', '输入规则名称', '輸入規則名稱'],
   ['Enter alert metadata', '输入警报元数据', '輸入警示中繼資料'],
+  ['Advanced setup', '高级设置', '進階設定'],
+  ['View CodeQL workflow', '查看 CodeQL 工作流', '查看 CodeQL 工作流程'],
+  ['Switch to default', '切换到默认设置', '切換到預設設定'],
+  ['Overriding an existing advanced setup', '覆盖现有高级设置', '覆寫現有進階設定'],
+  ['advanced setup', '高级设置', '進階設定'],
   [
     'Dependabot will always try to open a pull request to resolve open alerts when security updates are enabled.',
     '启用安全更新后，Dependabot 将始终尝试创建拉取请求以解决未处理的警报。',
@@ -121,13 +126,102 @@ describe.each([
   function start(html: string, path = 'security_analysis'): Translator {
     history.replaceState({}, '', ROOT + path)
     document.body.innerHTML = html
-    translator = createTranslator({ matcher, host: window })
+    translator = createTranslator({ matcher, host: window, timeLang: locale.index === 1 ? 'zh-CN' : 'zh-TW' })
     translator.start()
     return translator
   }
 
   it.each(STRINGS)('精确译出界面文案：%s', (source, cn, tw) => {
     expect(matcher.translate(source, SCOPE)).toBe(locale.index === 1 ? cn : tw)
+  })
+
+  it('安全分析页的高级设置状态、工作流链接和切换按钮译出且保留结构', () => {
+    const source = `<span id="codeql-mode">Advanced<!-- --> setup</span>
+      <a id="codeql-workflow" href="/octo-org/hello-world/actions/workflows/codeql.yml"><svg aria-hidden="true"></svg><span>View CodeQL workflow</span></a>
+      <button id="codeql-default" type="button"><span>Switch to default</span></button>`
+    const t = start(source + `<div class="markdown-body" id="user-labels">${source.replace(/ id="[^"]+"/g, '')}</div>`)
+    const mode = document.getElementById('codeql-mode')!
+    const workflow = document.getElementById('codeql-workflow')!
+    const button = document.getElementById('codeql-default')!
+    const icon = workflow.querySelector('svg')!
+    const workflowLabel = workflow.querySelector('span')!
+    const buttonLabel = button.querySelector('span')!
+    expect(mode.textContent).toBe(locale.index === 1 ? '高级设置' : '進階設定')
+    expect(workflow.textContent).toBe(locale.index === 1 ? '查看 CodeQL 工作流' : '查看 CodeQL 工作流程')
+    expect(button.textContent).toBe(locale.index === 1 ? '切换到默认设置' : '切換到預設設定')
+    expect(workflow.getAttribute('href')).toBe('/octo-org/hello-world/actions/workflows/codeql.yml')
+    expect(button.getAttribute('type')).toBe('button')
+    expect(document.getElementById('user-labels')!.textContent).toContain('Advanced setup')
+    expect(document.getElementById('user-labels')!.textContent).toContain('View CodeQL workflow')
+    expect(document.getElementById('user-labels')!.textContent).toContain('Switch to default')
+
+    t.stop()
+    expect(mode.textContent).toBe('Advanced setup')
+    expect(workflow.textContent).toBe('View CodeQL workflow')
+    expect(button.textContent).toBe('Switch to default')
+    expect(workflow.querySelector('svg')).toBe(icon)
+    expect(workflow.querySelector('span')).toBe(workflowLabel)
+    expect(button.querySelector('span')).toBe(buttonLabel)
+  })
+
+  it('覆盖高级设置警告按实际三个槽位翻译并保留动态时间、链接及斜体节点', () => {
+    const nativeTime = locale.index === 1 ? '9小时前' : '9 小時前'
+    const nextTime = locale.index === 1 ? '2天前' : '2 天前'
+    const datetime = new Date(Date.now() - 9 * 60 * 60 * 1000).toISOString()
+    const href = '/octo-org/hello-world/security/code-scanning/tools/CodeQL/status'
+    // 原生时间组件已按语言完成本地化；正文只翻译三个槽位周围的固定界面文字。
+    const source = `<p class="text-bold m-0">Overriding an existing advanced setup</p><p class="m-0">The last CodeQL analysis was <b><relative-time datetime="${datetime}" class="no-wrap">${nativeTime}</relative-time></b> via an <a class="Link--inTextBlock" href="${href}">advanced setup</a>.
+ If you continue, <i>default</i> setup will disable the advanced setup.</p>`
+    const t = start(`<div id="override-warning">${source}</div><div class="markdown-body" id="user-warning">${source}</div>`)
+    const warning = document.getElementById('override-warning')!
+    const title = warning.querySelector('p')!
+    const description = warning.querySelector('p.m-0:not(.text-bold)')!
+    const bold = description.querySelector('b')!
+    const time = bold.querySelector('relative-time')!
+    const timeText = time.firstChild
+    const link = description.querySelector('a')!
+    const italic = description.querySelector('i')!
+    const expected = (value: string) =>
+      locale.index === 1
+        ? `上次 CodeQL 分析于${value}通过高级设置运行。如果继续，默认设置将禁用高级设置。`
+        : `上次 CodeQL 分析於${value}透過進階設定執行。如果繼續，預設設定將停用進階設定。`
+    expect(title.textContent).toBe(locale.index === 1 ? '覆盖现有高级设置' : '覆寫現有進階設定')
+    expect(description.textContent).toBe(expected(nativeTime))
+    expect(time.textContent).toBe(nativeTime)
+    expect(time.getAttribute('datetime')).toBe(datetime)
+    expect(time.getAttribute('lang')).toBe(locale.index === 1 ? 'zh-CN' : 'zh-TW')
+    expect(time.className).toBe('no-wrap')
+    expect(link.textContent).toBe(locale.index === 1 ? '高级设置' : '進階設定')
+    expect(link.getAttribute('href')).toBe(href)
+    expect(italic.textContent).toBe(locale.index === 1 ? '默认' : '預設')
+    expect(document.getElementById('user-warning')!.innerHTML).toBe(source)
+
+    const nextDatetime = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
+    time.firstChild!.textContent = nextTime
+    time.setAttribute('datetime', nextDatetime)
+    t.flush()
+    expect(description.textContent).toBe(expected(nextTime))
+    expect(time.firstChild).toBe(timeText)
+    expect(description.querySelector('b')).toBe(bold)
+    expect(description.querySelector('relative-time')).toBe(time)
+    expect(description.querySelector('a')).toBe(link)
+    expect(description.querySelector('i')).toBe(italic)
+
+    t.stop()
+    expect(title.textContent).toBe('Overriding an existing advanced setup')
+    expect(description.textContent).toBe(
+      `The last CodeQL analysis was ${nextTime} via an advanced setup.\n If you continue, default setup will disable the advanced setup.`
+    )
+    expect(time.textContent).toBe(nextTime)
+    expect(time.getAttribute('datetime')).toBe(nextDatetime)
+    expect(time.getAttribute('lang')).toBeNull()
+    expect(link.textContent).toBe('advanced setup')
+    expect(link.getAttribute('href')).toBe(href)
+    expect(italic.textContent).toBe('default')
+    expect(description.querySelector('b')).toBe(bold)
+    expect(description.querySelector('relative-time')).toBe(time)
+    expect(description.querySelector('a')).toBe(link)
+    expect(description.querySelector('i')).toBe(italic)
   })
 
   it('安全更新说明保留 Dependabot 规则链接与配置文件代码', () => {

@@ -18,7 +18,8 @@ const RESULT_HEADINGS: Readonly<Record<string, string>> = {
   wikis: 'Wiki 搜尋結果',
   topics: '主題搜尋結果',
   // 产品名译中文（用户定）：Marketplace → 市集
-  marketplace: '市集搜尋結果'
+  marketplace: '市集搜尋結果',
+  ai_resources: 'AI 資源搜尋結果'
 }
 
 /** 排序菜单（各结果类型的并集），排序按钮复用；与 common 相同的译文由 pageOnly 去掉，键集合与简体一致 */
@@ -126,6 +127,10 @@ const SIGNATURE_STATES: Readonly<Record<string, string>> = {
  */
 const LANGUAGE_NAME = '[data-testid="results-list"] li[class*="footerItem__"] > [class*="languageCircleWrapper__"] + span'
 
+/** 侧栏语言名称：其他导航同样携带 language: 查询，不能凭 href 忽略整个链接。 */
+const LANGUAGE_FILTER_NAME =
+  '[data-testid="filter-groups"] a[data-component="Link"]:has([class*="languageCircle__"]) [data-component="ActionList.Item.Label"]'
+
 /**
  * 搜索首页与结果页（React）：侧栏筛选、结果头部与排序、各类结果条目、
  * 赞助对话框、右侧推广与提示、代码结果、未登录代码搜索提示。
@@ -147,6 +152,12 @@ export default {
     'Wiki search results': 'Wiki 搜尋結果',
     'Topic search results': '主題搜尋結果',
     'Marketplace search results': '市集搜尋結果',
+
+    'AI resource search results': 'AI 資源搜尋結果',
+    'AI resources': 'AI 資源',
+    'Resource types': '資源類型',
+    'MCP Server': 'MCP 伺服器',
+    Plugin: '外掛程式',
 
     // 侧栏与结果头部
     'Advanced search': '進階搜尋',
@@ -335,7 +346,8 @@ export default {
     [/^This file contains (\d[\d,]*) more match(?:es)? not shown\.$/, '此檔案另有 $1 個相符項目未顯示。'],
     [/^See all (\d[\d,]*) match(?:es)? in the full file$/, '查看完整檔案中的全部 $1 個相符項目'],
     // 搜索首页页脚：「GitHub, Inc. © 」「2026」拼接，品牌与年份保持原样（同 common 的全站页脚）
-    [/^GitHub, Inc\. © (\d{4})$/, 'GitHub, Inc. © $1']
+    [/^GitHub, Inc\. © (\d{4})$/, 'GitHub, Inc. © $1'],
+    [/^(\d[\d.,]*[kKMB]?) results? for (.+)$/, '$2 的 $1 項結果']
   ],
   ignore: [
     // 结果中的用户内容：摘要与描述（Marketplace 应用描述不带 search-match）、主题名、提交与讨论作者名、用户所在地
@@ -351,7 +363,7 @@ export default {
     '[id^="funding-links-modal-"] a.color-fg-default',
     '[id^="funding-links-modal-"] a[target="_blank"]',
     // 编程语言名：侧栏语言筛选项、结果中的语言
-    'a[href*="language%3A"]',
+    LANGUAGE_FILTER_NAME,
     LANGUAGE_NAME,
     // 头部搜索框按钮显示的当前查询（占位文字带 kbd，不忽略）；高亮层与尺寸层由全局忽略规则处理
     '#qb-input-query:not(:has(kbd))',

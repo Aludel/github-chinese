@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHealthCache, type HealthCache } from '../../../src/core/accelerate-health'
 import {
   archiveName,
+  archiveEntryName,
   createFolderDownload,
   MENU_ATTRIBUTE,
   MENU_ITEM_ATTRIBUTE,
@@ -194,6 +195,23 @@ describe('archiveName', () => {
     expect(archiveName({ repo: 'core', path: '' })).toBe('core')
     expect(archiveName({ repo: 'core', path: 'docs/a:b*c' })).toBe('a_b_c')
     expect(archiveName({ repo: 'core', path: 'docs/???' })).toBe('_')
+  })
+
+  it('清理 ZIP 条目中的路径穿越与 Windows 路径写法', () => {
+    expect(archiveEntryName('core', '../outside.txt')).toBe('core/_/outside.txt')
+    expect(archiveEntryName('core', 'evil\\..\\target.txt')).toBe('core/evil_.._target.txt')
+    expect(archiveEntryName('core', 'C:\\temp\\file.txt')).toBe('core/C_temp_file.txt')
+    expect(archiveEntryName('..', '/absolute.txt')).toBe('_/_/absolute.txt')
+    expect(archiveEntryName('core/name', 'safe.txt')).toBe('core_name/safe.txt')
+    for (const name of [
+      archiveEntryName('core', '../outside.txt'),
+      archiveEntryName('core', 'evil\\..\\target.txt'),
+      archiveEntryName('..', '/absolute.txt')
+    ]) {
+      expect(name.split('/')).not.toContain('.')
+      expect(name.split('/')).not.toContain('..')
+      expect(name).not.toContain('\\')
+    }
   })
 })
 
@@ -447,6 +465,22 @@ describe('createFolderDownload：下载', () => {
     const fileCall = fetcher.mock.calls.find(([url]) => url.includes('/raw/'))!
     expect(fileCall[0]).toBe(`https://github.com/vuejs/core/raw/${OID}/packages/a.txt`)
     expect(fileCall[1]).toMatchObject({ credentials: 'same-origin' })
+  })
+
+  it('将仓库返回的危险路径安全写入 ZIP 条目', async () => {
+    const unsafePath = 'packages/../outside.txt'
+    fetcher.mockImplementation(async (url, _init) => {
+      if (url === ROOT) return new Response(JSON.stringify(tree('packages', [{ path: unsafePath, contentType: 'file' }])))
+      if (url.includes('/raw/')) return new Response('safe content')
+      return defaultFetch(url)
+    })
+    header()
+    start()
+    wideButton().click()
+    await settleTask()
+    expect(taskStatus()).toBe('已完成')
+    const [blob] = save.mock.calls[0]!
+    expect(await readZip(blob)).toEqual({ 'packages/_/outside.txt': 'safe content' })
   })
 
   it('菜单里选直连：关闭菜单，焦点回到按钮，开始下载', async () => {

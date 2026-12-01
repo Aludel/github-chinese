@@ -4,9 +4,12 @@ import type { PageDictionary } from '../../../core/types'
 export default {
   contextual: [
     [
-      'details[data-component="AlertMetadataDetails"] a[href^="https://cwe.mitre.org/data/definitions/"]',
+      'details[data-component="AlertMetadataDetails"] a[href^="https://cwe.mitre.org/data/definitions/"], .js-repository-advisory-details details[name="cwe_summary"] h4 > a[href^="/advisories?query=cwe"], .js-cwe-link[data-cwe-id][data-cwe-name] > span.color-fg-default',
       {
         'Improper Input Validation': '输入验证不当',
+        'Improper Authentication': '身份验证不当',
+        'Improper Neutralization of Special Elements used in a Command': '命令中的特殊元素处理不当',
+        'Untrusted Search Path': '不可信搜索路径',
         'Improper Limitation of a Pathname to a Restricted Directory': '未正确将路径名限制在受限目录内',
         'Improper Resolution of Path Equivalence': '路径等价关系解析不当',
         'Improper Link Resolution Before File Access': '文件访问前链接解析不当',
@@ -83,8 +86,14 @@ export default {
       }
     ],
     [
-      'details[data-component="AlertMetadataDetails"] > div[data-component="Stack"] > span[data-view-component="true"]',
+      'details[data-component="AlertMetadataDetails"] > div[data-component="Stack"] > span[data-view-component="true"], .js-repository-advisory-details details[name="cwe_summary"] > div > span[data-view-component="true"]',
       {
+        'When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.':
+          '参与方声称具有某一身份时，产品未证明或未充分证明此声明属实。',
+        "The product searches for critical resources using an externally-supplied search path that can point to resources that are not under the product's direct control.":
+          '产品使用外部提供的搜索路径查找关键资源，而该路径可能指向不受产品直接控制的资源。',
+        'The product constructs all or part of a command using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the intended command when it is sent to a downstream component.':
+          '产品使用来自上游组件且受外部影响的输入构造命令的全部或部分内容，但未处理或未正确处理可能改变发送给下游组件的预期命令的特殊元素。',
         'The product receives input or data, but it does not validate or incorrectly validates that the input has the properties that are required to process the data safely and correctly.':
           '产品接收输入或数据，但未验证或未正确验证输入是否具备安全且正确处理数据所需的属性。',
         'The product uses external input to construct a pathname that is intended to identify a file or directory that is located underneath a restricted parent directory, but the product does not properly neutralize special elements within the pathname that can cause the pathname to resolve to a location that is outside of the restricted directory.':

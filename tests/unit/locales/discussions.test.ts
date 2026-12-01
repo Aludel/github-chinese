@@ -128,6 +128,13 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['suggested answers']
   },
   // viewer：详情
+  {
+    hits: [
+      ['Answered 1 discussion in this repository', '已在此存储库回答 1 个讨论'],
+      ['Answered 1,234 discussions in this repository', '已在此存储库回答 1,234 个讨论']
+    ],
+    misses: ['Answered many discussions in this repository', 'Answered 1 discussion']
+  },
   { hits: [['Answered by monalisa', '回答者 monalisa']], misses: ['Answered by two people'] },
   {
     hits: [
