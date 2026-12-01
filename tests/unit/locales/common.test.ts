@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { patternKey } from '../../../src/core/inline-key'
-import { createMatcher, normalizeText } from '../../../src/core/matcher'
+import { applyRule, createMatcher, normalizeText } from '../../../src/core/matcher'
 import { translateTitleText } from '../../../src/core/title'
 import { createTranslator, type Translator } from '../../../src/core/translator'
 import type { PageKey } from '../../../src/core/types'
@@ -337,7 +337,7 @@ describe('common 正则词条', () => {
     const rules = common.regexp ?? []
     // 自有页面正文的正则见 common-pages.test.ts
     const pageRules = new Set((pages.regexp ?? []).map(([pattern]) => pattern))
-    const covered = new Set(HITS.map(([input]) => rules.findIndex(([pattern]) => pattern.test(input))))
+    const covered = new Set(HITS.map(([input]) => rules.findIndex(rule => applyRule(input, rule) !== undefined)))
     const uncovered = rules.filter(([pattern], index) => !covered.has(index) && !pageRules.has(pattern)).map(([pattern]) => String(pattern))
     expect(uncovered).toEqual([])
   })

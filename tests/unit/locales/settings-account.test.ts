@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createMatcher, normalizeText } from '../../../src/core/matcher'
+import { applyRule, createMatcher, normalizeText } from '../../../src/core/matcher'
 import { detectPages } from '../../../src/core/page'
 import { createTranslator, type Translator } from '../../../src/core/translator'
 import type { PageDictionary } from '../../../src/core/types'
@@ -182,13 +182,10 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   {
     hits: [
       ['control + k or control + alt + k (default)', 'control + k 或 control + alt + k（默认）'],
-      ['command + k or command + option + k (default)', 'command + k 或 command + option + k（默认）']
+      ['command + k or command + option + k (default)', 'command + k 或 command + option + k（默认）'],
+      ['control + k (default)', 'control + k（默认）']
     ],
-    misses: ['control + k or nothing (default)']
-  },
-  {
-    hits: [['control + k (default)', 'control + k（默认）']],
-    misses: ['k (default)']
+    misses: ['control + k or nothing (default)', 'k (default)']
   },
 
   // 通知设置
@@ -1044,7 +1041,7 @@ const MISSES = REGEXP_CASES.flatMap(item => item.misses)
 const RULES = dict.regexp ?? []
 
 function firstRule(input: string): number {
-  return RULES.findIndex(([pattern]) => pattern.test(input))
+  return RULES.findIndex(rule => applyRule(input, rule) !== undefined)
 }
 
 describe('settings-account 正则词条', () => {

@@ -543,7 +543,7 @@ export default {
     ],
     // Trivy 的完整六行標準訊息；br 與公告連結均保留，不逐行泛化掃描器輸出。
     [
-      /^Package: ([^ ]+)\{\}Installed Version: ([^ ]+)\{\}Vulnerability (CVE-[0-9]{4}-[0-9]+)\{\}Severity: (UNKNOWN|LOW|MEDIUM|HIGH|CRITICAL)\{\}Fixed Version: ([^ ]+)\{\}Link: \{\}$/,
+      /^Package: ([^ ]+)\{\}Installed Version: ([^ ]+)\{\}Vulnerability (CVE-[0-9]{4}-[0-9]+)\{\}Severity: (UNKNOWN|LOW|MEDIUM|HIGH|CRITICAL)\{\}Fixed Version: ?(.*?)\{\}Link: \{\}$/,
       (_, pkg: string, installed: string, cve: string, severity: string, fixed: string) =>
         '套件：' +
         pkg +

@@ -532,7 +532,7 @@ export default {
     ],
     // Trivy 的完整六行标准消息；br 与公告链接均保留，不逐行泛化扫描器输出。
     [
-      /^Package: ([^ ]+)\{\}Installed Version: ([^ ]+)\{\}Vulnerability (CVE-[0-9]{4}-[0-9]+)\{\}Severity: (UNKNOWN|LOW|MEDIUM|HIGH|CRITICAL)\{\}Fixed Version: ([^ ]+)\{\}Link: \{\}$/,
+      /^Package: ([^ ]+)\{\}Installed Version: ([^ ]+)\{\}Vulnerability (CVE-[0-9]{4}-[0-9]+)\{\}Severity: (UNKNOWN|LOW|MEDIUM|HIGH|CRITICAL)\{\}Fixed Version: ?(.*?)\{\}Link: \{\}$/,
       (_, pkg: string, installed: string, cve: string, severity: string, fixed: string) =>
         '软件包：' +
         pkg +

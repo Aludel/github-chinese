@@ -22,3 +22,10 @@
 - 工具版本在工作流中明确指定；升级 Semgrep、Trivy、zizmor 时同时检查其 CLI、SARIF 输出和 Bun/Vue 支持。Semgrep 规则仓库的固定提交也需定期复核升级。
 - 现有发布工作流的打包、签名、发布权限保持原有用途；已关闭其不需要的依赖缓存与检出凭据持久化。
 - 可用 `actionlint .github/workflows/security.yml .github/workflows/release.yml` 检查工作流语法，用 `zizmor --no-online-audits --collect=all -- .github` 复查工作流和 Dependabot 配置。
+
+## 依赖安全修复
+
+- 安装依赖时使用 `package.json` 声明的 Bun 1.4.5，并提交由 Bun 生成的 `bun.lock`。该版本支持本项目使用的版本选择器覆盖；Bun 1.3.14 会忽略 `minimatch@10`，无法应用完整修复。
+- `overrides` 将上游暂未升级的间接依赖固定为 `cross-spawn` 7.1.2、`glob` 14.0.7、`node-forge` 1.4.4，并仅将 10.x 的 `minimatch` 升至 11.0.10。保留 `web-ext`、Firefox 构建与扩展校验所需的 3.x `minimatch` API，不应将所有 `minimatch` 主版本统一替换。升级上游依赖时应复查是否仍需这些覆盖，并运行 Firefox 构建、`web-ext lint` 和包含开发依赖的 Trivy 复扫。
+- `node-forge` 的 CVE-2026-85393 已由官方 [GHSA-2g46-22mc-6gwp](https://github.com/digitalbazaar/forge/security/advisories/GHSA-2g46-22mc-6gwp) 确认在 1.4.1 修复；旧的重复公告已经撤回。此处采用包含后续安全修复的 1.4.4，不通过忽略公告或排除开发依赖消除告警。
+- TypeScript 使用现有工具链共同支持的 6.0.x。TypeScript 7 的原生编译器不再提供现有 `vue-tsc` 依赖的 `typescript/lib/tsc` API，`typescript-eslint` 8.74 也明确不支持 TypeScript 7；升级编译器前应同时确认 Vue 类型检查和 ESLint 的 API 兼容性，不能只验证构建产物。

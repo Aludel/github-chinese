@@ -348,6 +348,49 @@ describe('matchesPathPattern', () => {
     expect(matchesPathPattern('/vuejs/core', ['vuejs/core'])).toBe(false)
     expect(matchesPathPattern('/vuejs/core', [])).toBe(false)
   })
+
+  it.each([
+    ['/a/b', ['/*'], true],
+    ['/a/b', ['/*b'], false],
+    ['/a/b', ['/**b'], true],
+    ['/a/b', ['/***/b'], true],
+    ['/a+b/[c]?(d)$^|\\', ['/a+b/[c]?(d)$^|\\'], true],
+    ['/aab/cd', ['/a+b/[c]?(d)$^|\\'], false],
+    ['/Ω', ['/ω'], true],
+    ['/K', ['/k'], false],
+    ['/ſ', ['/s'], false],
+    ['/ẞ', ['/ß'], false],
+    ['/a\nb', ['/*'], true],
+    ['/a\nb', ['/**'], false],
+    ['/a/\nb', ['/a'], false]
+  ])('保留通配符、字面字符与大小写语义：%j 对 %j → %s', (pathname, patterns, expected) => {
+    expect(matchesPathPattern(pathname, patterns)).toBe(expected)
+  })
+
+  it('短路径与通配符组合保持原先正则的匹配语义', () => {
+    const combinations = (alphabet: readonly string[], max: number): string[] => {
+      const result = ['']
+      let layer = ['']
+      for (let length = 1; length <= max; length += 1) {
+        layer = layer.flatMap(prefix => alphabet.map(char => prefix + char))
+        result.push(...layer)
+      }
+      return result
+    }
+    const paths = combinations(['a', 'A', '/', '\n'], 4)
+    for (const suffix of combinations(['a', '/', '*', '.'], 3)) {
+      const pattern = `/${suffix}`
+      const source = pattern
+        .replace(/\/+$/, '')
+        .split(/(\*\*|\*)/)
+        .map(part => (part === '**' ? '.*' : part === '*' ? '[^/]*' : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')))
+        .join('')
+      const previous = new RegExp(`^${source}(?:/.*)?$`, 'i')
+      for (const pathname of paths) {
+        expect(matchesPathPattern(pathname, [pattern]), JSON.stringify({ pattern, pathname })).toBe(previous.test(pathname))
+      }
+    }
+  })
 })
 
 describe('sanitizeCustomEntries', () => {

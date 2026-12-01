@@ -260,17 +260,51 @@ export function watchCustomEntries(callback: (entries: CustomEntries) => void): 
   return customEntriesItem.watch(value => callback(sanitizeCustomEntries(value)))
 }
 
-function globToRegExp(pattern: string): RegExp {
-  const source = pattern
-    .replace(/\/+$/, '')
-    .split(/(\*\*|\*)/)
-    .map(part => {
-      if (part === '**') return '.*'
-      if (part === '*') return '[^/]*'
-      return part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-    })
-    .join('')
-  return new RegExp(`^${source}(?:/.*)?$`, 'i')
+/** 与不带 u 标志的正则 i 一致：单个码元转大写，不把非 ASCII 字符折成 ASCII。 */
+function canonicalPathChar(char: string): string {
+  const upper = char.toUpperCase()
+  return upper.length === 1 && (char.charCodeAt(0) < 0x80 || upper.charCodeAt(0) >= 0x80) ? upper : char
+}
+
+const PATH_LINE_BREAK_RE = /[\n\r\u2028\u2029]/
+
+/** 通配符按状态表匹配；每个规则字符与路径码元至多比较一次，不枚举星号的分配方式。 */
+function matchesPathGlob(pathname: string, pattern: string): boolean {
+  let end = pattern.length
+  while (pattern[end - 1] === '/') end -= 1
+  const chars = pathname.split('').map(canonicalPathChar)
+  let current = new Uint8Array(chars.length + 1)
+  let next = new Uint8Array(chars.length + 1)
+  current[0] = 1
+  for (let at = 0; at < end; at += 1) {
+    next.fill(0)
+    const char = pattern[at]!
+    if (char === '*') {
+      const acrossSegments = pattern[at + 1] === '*'
+      if (acrossSegments) at += 1
+      next[0] = current[0]!
+      for (let index = 1; index <= chars.length; index += 1) {
+        const allowed = acrossSegments ? !PATH_LINE_BREAK_RE.test(chars[index - 1]!) : chars[index - 1] !== '/'
+        next[index] = current[index] || (next[index - 1] && allowed) ? 1 : 0
+      }
+    } else {
+      const literal = canonicalPathChar(char)
+      for (let index = 1; index <= chars.length; index += 1) {
+        next[index] = current[index - 1] && chars[index - 1] === literal ? 1 : 0
+      }
+    }
+    const previous = current
+    current = next
+    next = previous
+  }
+  if (current[chars.length]) return true
+  // 规则同时匹配下级路径；与原先 /.* 的行为一致，下级部分不含换行符。
+  let descendant = true
+  for (let index = chars.length - 1; index >= 0; index -= 1) {
+    if (PATH_LINE_BREAK_RE.test(chars[index]!)) descendant = false
+    if (descendant && chars[index] === '/' && current[index]) return true
+  }
+  return false
 }
 
 /** 路径是否命中路径规则（排除路径、新标签页打开的自定义页面）：以 / 开头，* 匹配单段，** 匹配任意多段，含下级路径 */
@@ -278,7 +312,7 @@ export function matchesPathPattern(pathname: string, patterns: readonly string[]
   return patterns
     .map(pattern => pattern.trim())
     .filter(pattern => pattern.startsWith('/'))
-    .some(pattern => globToRegExp(pattern).test(pathname))
+    .some(pattern => matchesPathGlob(pathname, pattern))
 }
 
 /** 路径是否被排除规则命中 */

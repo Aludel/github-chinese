@@ -18,8 +18,8 @@
  * - issueTypes：默认议题类型的名称，所有页面生效（全局合并），只用于议题类型名称区域（ISSUE_TYPE_NAME_SELECTORS）
  */
 
-/** 正则替换函数：参数同 String.prototype.replace 的回调（不含 offset / input） */
-export type RegExpReplacer = (match: string, ...groups: string[]) => string
+/** 正则替换函数：参数同 String.prototype.replace 的回调（不含 offset / input）；返回 undefined 表示校验未通过，继续查找后续规则。 */
+export type RegExpReplacer = (match: string, ...groups: string[]) => string | undefined
 
 /**
  * 正则规则：[匹配, 替换]。

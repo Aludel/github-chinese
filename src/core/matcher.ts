@@ -141,10 +141,11 @@ export function withTrailing(raw: string, result: string): string {
 /** 替换函数查表误中原型链上的键（constructor、toString、__proto__ 等）时，拼进译文的函数源码或对象字样 */
 const PROTOTYPE_LEAK_RE = /\[native code\]|\[object Object\]/
 
-/** 调用替换函数：出错、或译文混入原文没有的原型链取值时算未命中 */
-function callReplacer(source: string, replace: () => string): string | undefined {
+/** 调用替换函数：校验拒绝、出错、或译文混入原文没有的原型链取值时算未命中 */
+function callReplacer(source: string, replace: () => string | undefined): string | undefined {
   try {
     const result = replace()
+    if (result === undefined) return undefined
     return PROTOTYPE_LEAK_RE.test(result) && !PROTOTYPE_LEAK_RE.test(source) ? undefined : result
   } catch {
     // 单条规则出错（如数字过大时 Intl 抛 RangeError）只算未命中，不中断整页翻译
