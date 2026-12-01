@@ -475,6 +475,8 @@ Firefox 的 `data_collection_permissions` 隐私声明从桌面版 140、Android
 
 流程与约定见[贡献指南](CONTRIBUTING.md)；参与即表示遵守[行为准则](CODE_OF_CONDUCT.md)；安全漏洞按[安全政策](SECURITY.md)私下报告。
 
+第三方安全扫描的工具、范围和维护方式见[安全扫描说明](docs/SECURITY_SCANNING.md)。
+
 - 反馈：[新建议题](https://github.com/setube/github-chinese/issues/new/choose)，选「翻译问题」「缺陷报告」或「功能建议」模板。
 - 改进译文：先读[术语表](docs/GLOSSARY.md)；改动简体词典后同步繁体。
 - 提交前运行以下检查（同[发布工作流](.github/workflows/release.yml)）：
