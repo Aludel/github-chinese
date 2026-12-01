@@ -2684,7 +2684,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     const region = hint?.parentElement
     return (
       pages.includes('issues') &&
-      normalizeText(source) === 'No description provided.' &&
+      /^No description provided\.?$/.test(normalizeText(source)) &&
       !!region &&
       soleDescriptionHint(region) === hint &&
       safeMatches(region, ISSUE_DESCRIPTION_HINT_SELECTOR) &&

@@ -12,7 +12,7 @@ import {
   TASKS_ATTRIBUTE,
   type FolderDownload
 } from '../../../src/core/folder-download'
-import type { FetchLike } from '../../../src/core/folder-files'
+import { MAX_TOTAL_BYTES, type FetchLike } from '../../../src/core/folder-files'
 import { translateMessage, type MessageKey } from '../../../src/i18n'
 import type { SourceHealth } from '../../../src/shared/accelerate-categories'
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/shared/settings'
@@ -197,21 +197,22 @@ describe('archiveName', () => {
     expect(archiveName({ repo: 'core', path: 'docs/???' })).toBe('_')
   })
 
-  it('清理 ZIP 条目中的路径穿越与 Windows 路径写法', () => {
-    expect(archiveEntryName('core', '../outside.txt')).toBe('core/_/outside.txt')
-    expect(archiveEntryName('core', 'evil\\..\\target.txt')).toBe('core/evil_.._target.txt')
-    expect(archiveEntryName('core', 'C:\\temp\\file.txt')).toBe('core/C_temp_file.txt')
-    expect(archiveEntryName('..', '/absolute.txt')).toBe('_/_/absolute.txt')
-    expect(archiveEntryName('core/name', 'safe.txt')).toBe('core_name/safe.txt')
-    for (const name of [
-      archiveEntryName('core', '../outside.txt'),
-      archiveEntryName('core', 'evil\\..\\target.txt'),
-      archiveEntryName('..', '/absolute.txt')
-    ]) {
-      expect(name.split('/')).not.toContain('.')
-      expect(name.split('/')).not.toContain('..')
-      expect(name).not.toContain('\\')
-    }
+  it('安全路径逐字保留目录层级、Unicode 和空格', () => {
+    expect(archiveEntryName('core', 'src/runtime/core.ts')).toBe('core/src/runtime/core.ts')
+    expect(archiveEntryName('项目 文件夹', '子目录/说明 😀.txt')).toBe('项目 文件夹/子目录/说明 😀.txt')
+  })
+
+  it.each([
+    ['core', '../outside.txt'],
+    ['core', 'evil\\..\\target.txt'],
+    ['core', 'C:\\temp\\file.txt'],
+    ['core', '/absolute.txt'],
+    ['core', 'dir//file.txt'],
+    ['core', 'NUL.txt'],
+    ['..', 'safe.txt'],
+    ['core/name', 'safe.txt']
+  ])('拒绝危险根目录或相对路径 %s / %s，不静默改名', (root, path) => {
+    expect(() => archiveEntryName(root, path)).toThrow()
   })
 })
 
@@ -467,11 +468,62 @@ describe('createFolderDownload：下载', () => {
     expect(fileCall[1]).toMatchObject({ credentials: 'same-origin' })
   })
 
-  it('将仓库返回的危险路径安全写入 ZIP 条目', async () => {
-    const unsafePath = 'packages/../outside.txt'
-    fetcher.mockImplementation(async (url, _init) => {
+  it.each([
+    'packages/../outside.txt',
+    'packages/evil\\..\\target.txt',
+    'packages/..\\..\\target.txt',
+    'packages/C:/target.txt',
+    'packages/NUL.txt',
+    'packages/dir./target.txt',
+    'packages//target.txt',
+    'packages-other/outside.txt',
+    '/packages/outside.txt'
+  ])('仓库返回危险或越界路径 %s：Raw 请求前拒绝，不保存 ZIP', async unsafePath => {
+    fetcher.mockImplementation(async url => {
       if (url === ROOT) return new Response(JSON.stringify(tree('packages', [{ path: unsafePath, contentType: 'file' }])))
-      if (url.includes('/raw/')) return new Response('safe content')
+      return defaultFetch(url)
+    })
+    header()
+    start()
+    wideButton().click()
+    await settleTask()
+    expect(taskStatus()).toBe('下载失败')
+    expect(task()?.dataset.state).toBe('failed')
+    expect(save).not.toHaveBeenCalled()
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/raw/'))).toBe(false)
+  })
+
+  it.each([
+    ['packages/a\\b.txt', 'packages/a_b.txt'],
+    ['packages/A.txt', 'packages/a.txt'],
+    ['packages/dir', 'packages/dir/file.txt']
+  ])('可能解压为同一名称的 %s 和 %s：下载前拒绝，避免覆盖', async (first, second) => {
+    fetcher.mockImplementation(async url => {
+      if (url === ROOT)
+        return new Response(
+          JSON.stringify(
+            tree(
+              'packages',
+              [first, second].map(path => ({ path, contentType: 'file' }))
+            )
+          )
+        )
+      return defaultFetch(url)
+    })
+    header()
+    start()
+    wideButton().click()
+    await settleTask()
+    expect(taskStatus()).toBe('下载失败')
+    expect(save).not.toHaveBeenCalled()
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/raw/'))).toBe(false)
+  })
+
+  it('嵌套 Unicode 与空格文件名保持原样', async () => {
+    const path = 'packages/项目 文件夹/说明 😀.txt'
+    fetcher.mockImplementation(async url => {
+      if (url === ROOT) return new Response(JSON.stringify(tree('packages', [{ path, contentType: 'file' }])))
+      if (fileRoutes(url) === path) return new Response('说明内容')
       return defaultFetch(url)
     })
     header()
@@ -479,8 +531,66 @@ describe('createFolderDownload：下载', () => {
     wideButton().click()
     await settleTask()
     expect(taskStatus()).toBe('已完成')
-    const [blob] = save.mock.calls[0]!
-    expect(await readZip(blob)).toEqual({ 'packages/_/outside.txt': 'safe content' })
+    expect(save).toHaveBeenCalledOnce()
+    expect(await readZip(save.mock.calls[0]![0])).toEqual({ [path]: '说明内容' })
+  })
+
+  it('存储库根目录下载保留存储库名和嵌套相对路径', async () => {
+    const rootUrl = 'https://github.com/vuejs/core/tree/main'
+    history.replaceState(null, '', '/vuejs/core/tree/main')
+    fetcher.mockImplementation(async url => {
+      if (url === rootUrl) return new Response(JSON.stringify(tree('', [{ path: 'src/a.txt', contentType: 'file' }])))
+      if (fileRoutes(url) === 'src/a.txt') return new Response('root content')
+      return defaultFetch(url)
+    })
+    header()
+    start()
+    wideButton().click()
+    await settleTask()
+    expect(taskStatus()).toBe('已完成')
+    const [blob, name] = save.mock.calls[0]!
+    expect(name).toBe('core.zip')
+    expect(await readZip(blob)).toEqual({ 'core/src/a.txt': 'root content' })
+  })
+
+  it('一个响应超过总量上限时取消另一个未完成的响应流，不保存 ZIP', async () => {
+    const cancelPending = vi.fn()
+    const cancelOversized = vi.fn()
+    fetcher.mockImplementation(async url => {
+      if (url === ROOT)
+        return new Response(
+          JSON.stringify(
+            tree('packages', [
+              { path: 'packages/a-pending.txt', contentType: 'file' },
+              { path: 'packages/z-large.bin', contentType: 'file' }
+            ])
+          )
+        )
+      if (fileRoutes(url) === 'packages/a-pending.txt')
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start: controller => controller.enqueue(new Uint8Array([1])),
+            cancel: cancelPending
+          })
+        )
+      if (fileRoutes(url) === 'packages/z-large.bin') {
+        await flush()
+        return new Response(new ReadableStream({ cancel: cancelOversized }), {
+          headers: { 'Content-Length': String(MAX_TOTAL_BYTES + 1) }
+        })
+      }
+      return defaultFetch(url)
+    })
+    header()
+    start()
+    wideButton().click()
+    await settleTask()
+    await flush()
+    expect(taskStatus()).toBe(label('tooLarge'))
+    expect(task()?.dataset.state).toBe('failed')
+    expect(cancelOversized).toHaveBeenCalledOnce()
+    expect(cancelPending).toHaveBeenCalledOnce()
+    expect(save).not.toHaveBeenCalled()
   })
 
   it('菜单里选直连：关闭菜单，焦点回到按钮，开始下载', async () => {

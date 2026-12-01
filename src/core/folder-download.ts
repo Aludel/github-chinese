@@ -26,7 +26,7 @@ import {
 } from './folder-files'
 import { createIcon } from './icons'
 import { isPrivatePage } from './private-page'
-import { createZip } from './zip'
+import { createZip, validateZipEntryNames } from './zip'
 
 /**
  * 下载文件夹：目录页顶栏的「添加文件」之后加按钮「下载文件夹」（放在「…」更多选项按钮之前，按 data-testid 定位，不靠按钮文字；
@@ -287,10 +287,12 @@ function archiveSegment(segment: string): string {
   return cleaned === '' || cleaned === '.' || cleaned === '..' ? '_' : cleaned
 }
 
-/** 将仓库路径变为安全的 ZIP 条目名；斜线保留为目录分隔符，反斜线始终当作文件名字符处理。 */
+/** ZIP 条目只保留原始相对路径；危险路径拒绝，不改名成可能与正常文件冲突的名称。 */
 export function archiveEntryName(root: string, relativePath: string): string {
-  const parts = relativePath.split('/').map(archiveSegment)
-  return [archiveSegment(root), ...parts].join('/')
+  if (root.includes('/')) throw new Error('ZIP 根目录名称无效')
+  const name = `${root}/${relativePath}`
+  validateZipEntryNames([name])
+  return name
 }
 
 /** 压缩包与根目录的名称：目录名，根目录为存储库名；Windows 保留字符换成 _ */
@@ -705,16 +707,23 @@ export function createFolderDownload(doc: Document, deps: FolderDownloadDeps): F
     const { info, files } = await listFolder(doc.location.origin, doc.location.pathname, fetcher, signal)
     const name = archiveName(info)
     view.setName(name)
-    const via = await route(category, info, files[0]!)
     const prefix = info.path === '' ? '' : `${info.path}/`
+    // 在发送 Raw 请求前校验全部归档路径，不能在最后打包时才发现恶意文件名。
+    const paths = files.map(path => {
+      validateZipEntryNames([path])
+      if (prefix && !path.startsWith(prefix)) throw new FolderError('failed')
+      return { path, name: archiveEntryName(name, path.slice(prefix.length)) }
+    })
+    validateZipEntryNames(paths.map(file => file.name))
+    const via = await route(category, info, files[0]!)
     const entries: { name: string; data: Uint8Array }[] = []
     const budget = createByteBudget(MAX_TOTAL_BYTES)
     view.setStatus(`0/${files.length}`)
-    await runPool(files, via.kind === 'direct' ? FETCH_CONCURRENCY : ACCELERATED_CONCURRENCY, async path => {
+    await runPool(paths, via.kind === 'direct' ? FETCH_CONCURRENCY : ACCELERATED_CONCURRENCY, async file => {
+      const { path } = file
       const request = fileRequest(info, path, via)
       const data = await fetchFile(fetcher, request.url, request.init, signal, budget)
-      const relativePath = path.startsWith(prefix) ? path.slice(prefix.length) : path
-      entries.push({ name: archiveEntryName(name, relativePath), data })
+      entries.push({ name: file.name, data })
       view.setStatus(`${entries.length}/${files.length}`)
     })
     signal.throwIfAborted()

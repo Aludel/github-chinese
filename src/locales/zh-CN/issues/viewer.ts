@@ -334,6 +334,7 @@ export default {
   scoped: {
     // 头部与正文头部（“– with”“No description provided.”等评论通用文字由通用词典处理）
     Header: '头部',
+    'No description provided': '未提供描述',
     'Issue actions': '议题操作',
     'Body input': '正文输入',
     'Title input': '标题输入',
@@ -359,6 +360,7 @@ export default {
     'Please follow this repository’s': '请遵守此存储库的',
 
     // 关闭 / 状态（头部状态标签：Closed as duplicate of <链接 #12>，吸顶头部为 Duplicate of）
+    'Close issue as': '关闭议题并标记为',
     'Closed as duplicate': '已关闭为重复',
     'Closed as duplicate of': '已关闭为重复于',
     'Close as duplicate': '以重复关闭',

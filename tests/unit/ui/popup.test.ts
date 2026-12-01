@@ -374,11 +374,11 @@ describe.skipIf(!App)('弹出页组件', () => {
       expect(link.get('svg').attributes('aria-hidden')).toBe('true')
     })
 
-    it('宽度 300px，弹出页更宽时铺满（右侧不留空白）', async () => {
+    it('宽度 330px，弹出页更宽时铺满（右侧不留空白）', async () => {
       mockContent(contentWith())
       const wrapper = await render(true)
       const style = getComputedStyle(wrapper.get('main').element)
-      expect(style.width).toBe('300px')
+      expect(style.width).toBe('330px')
       expect(style.minWidth).toBe('100%')
     })
 

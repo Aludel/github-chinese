@@ -170,22 +170,31 @@ export async function listFolder(
   return { info, files: files.sort() }
 }
 
-/** 取一个文件；应答不成功、网络出错时重试，仍失败时以 failed 拒绝；取消时以 AbortError 拒绝 */
-async function readResponse(response: Response, signal: AbortSignal, budget?: ByteBudget): Promise<Uint8Array> {
+/** 逐块读取并计入共享预算；提前拒绝或取消时也释放响应流。 */
+async function readResponse(response: Response, signal: AbortSignal, budget: ByteBudget): Promise<Uint8Array> {
   const declared = Number(response.headers.get('content-length'))
-  if (budget && Number.isSafeInteger(declared) && declared >= 0 && declared > budget.limit - budget.used) throw new FolderError('tooLarge')
+  if (Number.isSafeInteger(declared) && declared >= 0 && declared > budget.limit - budget.used) {
+    void response.body?.cancel().catch(() => undefined)
+    throw new FolderError('tooLarge')
+  }
   // 成功的文件响应应带可读流；无正文的响应视为空文件，避免退回到未受限制的 arrayBuffer。
   if (!response.body) return new Uint8Array()
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   let size = 0
+  // 经加速源或自定义取回实现返回的流可能不随 fetch 信号取消，不能一直等待读取完成。
+  const cancel = (): void => {
+    void reader.cancel().catch(() => undefined)
+  }
+  signal.addEventListener('abort', cancel, { once: true })
   try {
     for (;;) {
       signal.throwIfAborted()
       const part = await reader.read()
+      signal.throwIfAborted()
       if (part.done) break
       const chunk = part.value instanceof Uint8Array ? part.value : new Uint8Array(part.value)
-      budget?.reserve(chunk.byteLength)
+      budget.reserve(chunk.byteLength)
       size += chunk.byteLength
       chunks.push(chunk)
     }
@@ -197,26 +206,33 @@ async function readResponse(response: Response, signal: AbortSignal, budget?: By
     }
     return data
   } catch (error) {
-    budget?.release(size)
-    await reader.cancel().catch(() => undefined)
+    budget.release(size)
+    void reader.cancel().catch(() => undefined)
     throw error
   } finally {
+    signal.removeEventListener('abort', cancel)
     reader.releaseLock()
   }
 }
 
+/** 取一个文件；应答不成功、网络出错时重试，仍失败时以 failed 拒绝；取消时以 AbortError 拒绝。 */
 export async function fetchFile(
   fetcher: FetchLike,
   url: string,
   init: RequestInit,
   signal: AbortSignal,
-  budget?: ByteBudget
+  budget: ByteBudget = createByteBudget()
 ): Promise<Uint8Array> {
   for (let attempt = 0; ; attempt += 1) {
     signal.throwIfAborted()
     try {
       const response = await fetcher(url, { ...init, signal })
+      if (signal.aborted) {
+        void response.body?.cancel().catch(() => undefined)
+        signal.throwIfAborted()
+      }
       if (response.ok) return await readResponse(response, signal, budget)
+      void response.body?.cancel().catch(() => undefined)
     } catch (error) {
       if (signal.aborted || error instanceof FolderError) throw error
     }

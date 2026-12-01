@@ -156,14 +156,15 @@ describe('营销引言和创业合作伙伴补漏', () => {
   afterEach(() => {
     translator?.stop()
     translator = undefined
-    document.body.innerHTML = ''
+    document.body.replaceChildren()
     document.title = originalTitle
     window.history.replaceState(null, '', originalHref)
   })
 
-  function start(path: string, html: string, language: Language) {
+  function start(path: string, html: string, language: Language, setup?: () => void) {
     window.history.replaceState(null, '', path)
     document.body.innerHTML = html
+    setup?.()
     translator = createTranslator({ matcher: matcherFor(language), host: window, timeLang: language === 'zh-CN' ? 'zh-Hans' : 'zh-TW' })
     translator.start()
   }
@@ -178,18 +179,17 @@ describe('营销引言和创业合作伙伴补漏', () => {
 
   for (const language of ['zh-CN', 'zh-TW'] as const) {
     it.each(quoteCases)('真实分段引言和职位翻译，所有人名保留原文：' + language + ' $path', entry => {
-      const protectedHTML =
-        '<pre><code>' + entry.html.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</code></pre>'
       start(
         entry.path,
         '<main class="font-mktg"><react-app app-name="landing-pages" initial-path="' +
           entry.path +
           '">' +
           entry.html +
-          '</react-app>' +
-          protectedHTML +
-          '</main>',
-        language
+          '</react-app><pre><code></code></pre></main>',
+        language,
+        () => {
+          document.querySelector('code')!.textContent = entry.html
+        }
       )
       expect(document.querySelector('blockquote')?.textContent?.trim()).toBe(language === 'zh-CN' ? entry.cn : entry.tw)
       expect(document.querySelector('[class*="Testimonial-position"]')?.textContent).toBe(
@@ -274,11 +274,31 @@ describe('营销引言和创业合作伙伴补漏', () => {
       const source = document.createElement('div')
       source.innerHTML = html
       const quote = source.querySelector('blockquote')!.textContent!
-      start('/partners', '<main>' + html + '<p id="outside">' + quote + '</p></main>', language)
+      const outsideTexts = [
+        quote,
+        '<img src=x onerror="alert(1)">',
+        '</p><script>alert(1)</script><p>',
+        '&lt;img src=x onerror="alert(1)"&gt;'
+      ]
+      const outside = outsideTexts.map(text => {
+        const paragraph = document.createElement('p')
+        paragraph.textContent = text
+        return paragraph
+      })
+      outside[0]!.id = 'outside'
+      start('/partners', '<main>' + html + '</main>', language, () => {
+        // DOM 中取出的原文和含标签的字面量都只能作为文本插入，不能重新按 HTML 解析。
+        document.querySelector('main')!.append(...outside)
+      })
       expect(document.querySelector('blockquote')?.textContent).toBe(language === 'zh-CN' ? entry.cn : entry.tw)
       expect(document.querySelector('#outside')?.textContent).toBe(quote)
+      outside.forEach((paragraph, index) => {
+        expect(paragraph.textContent).toBe(outsideTexts[index])
+        expect(paragraph.children).toHaveLength(0)
+      })
       translator!.stop()
       expect(document.querySelector('figure')?.outerHTML).toBe(html)
+      expect(outside.map(paragraph => paragraph.textContent)).toEqual(outsideTexts)
     })
 
     it('创业合作伙伴目录标题、完整说明、表格类别和动态新增行翻译：' + language, () => {
