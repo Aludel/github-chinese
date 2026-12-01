@@ -1,5 +1,6 @@
 import type { PageDictionary } from '../../../core/types'
 import { joinCjk } from '../helpers'
+import { DEFAULT_CATEGORIES } from '../discussions/categories'
 import { joinName } from './list'
 
 /** 智能体建议的置信度 */
@@ -446,6 +447,11 @@ export default {
     item: '项'
   },
   contextual: [
+    // 转换为讨论弹窗的原生分类选择器；其值是分类 ID，不能修改。
+    [
+      '[role="dialog"][data-component="Dialog"] select[data-component="Select"] > option[data-component="Select.Option"][value^="DIC_"]',
+      Object.fromEntries(DEFAULT_CATEGORIES)
+    ],
     [STATUS_OPTION_SELECTOR, STATUS_NAME],
     [STATUS_PICKER_TITLE_SELECTOR, STATUS_NAME],
     [STATUS_HEADER_NAME_SELECTOR, STATUS_NAME]

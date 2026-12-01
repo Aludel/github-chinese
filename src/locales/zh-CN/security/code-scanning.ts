@@ -349,6 +349,9 @@ export default {
     'Replacement of a substring with itself': '将子字符串替换为其自身',
     'Incomplete regular expression for hostnames': '主机名正则表达式不完整',
     'Incomplete string escaping or encoding': '字符串转义或编码不完整',
+    'DOM text reinterpreted as HTML': 'DOM 文本被重新解释为 HTML',
+    'CWE-23 - Relative Path Traversal': 'CWE-23 - 相对路径遍历',
+    'CWE-770 - Allocation of Resources Without Limits or Throttling': 'CWE-770 - 资源分配未设限或未限流',
     'This string may still contain <script, which may cause an HTML element injection vulnerability.':
       '此字符串可能仍包含 <script，这可能导致 HTML 元素注入漏洞。',
     'This does not escape backslash characters in the input.': '这不会转义输入中的反斜杠字符。',
@@ -400,6 +403,11 @@ export default {
     [
       '.cs-message',
       {
+        'is reinterpreted as HTML without escaping meta-characters.': '在未转义元字符的情况下被重新解释为 HTML。',
+        'Folder downloads copy repository-controlled file paths directly into ZIP entry names. Git permits backslashes in filenames, so a repository can contain a name such as ....\\target that becomes a parent-directory path when interpreted by Windows ZIP extractors. Extracting the generated archive with an affected extractor can overwrite files outside the chosen destination.':
+          '文件夹下载会将存储库控制的文件路径直接用作 ZIP 条目名称。Git 允许文件名包含反斜杠，因此存储库中可能存在 ....\\target 这样的名称，Windows ZIP 解压工具可能将其解释为指向父目录的路径。使用受影响的解压工具解压生成的压缩包时，可能覆盖所选目标目录之外的文件。',
+        "The folder downloader reads each entire response into memory before checking the 500 MB total limit. A repository containing a very large Git LFS file can therefore exhaust the browser's memory when a user downloads its folder, and multiple files are fetched concurrently.":
+          '文件夹下载器在检查 500 MB 总量限制之前，会先将每个响应完整读入内存。因此，如果存储库包含很大的 Git LFS 文件，用户下载其文件夹时可能耗尽浏览器内存，而且下载器还会并发获取多个文件。',
         'can be anywhere in the URL, and arbitrary hosts may come before or after it.':
           '可能出现在 URL 中的任意位置，其前后可能包含任意主机名。',
         "' can be anywhere in the URL, and arbitrary hosts may come before or after it.":
@@ -408,7 +416,7 @@ export default {
     ],
     // 同一卡片可重复出现带 details 位置弹窗的消息，不能把弹窗内容合并进诊断句。
     ['.cs-message', { 'This string, which is used as a regular expression': '此字符串在' }],
-    ['.cs-message summary.code-scanning-related-location-summary', { here: '此处' }],
+    ['.cs-message summary.code-scanning-related-location-summary', { here: '此处', 'DOM text': 'DOM 文本' }],
     // CodeQL 生成的诊断卡片；不对自定义扫描输出、构建日志或配置标识作通用翻译。
     [
       'toggle-message h4, toggle-message .cs-status-message',

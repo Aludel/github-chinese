@@ -430,12 +430,18 @@ export const FORM_BODY_SELECTOR = '.markdown-body'
 /** 重新进入区域的容器类：REENTRY_SELECTORS 的目标都是它的直接子元素，引擎先按类名找容器 */
 export const REENTRY_CONTAINER_CLASS = 'js-suggested-changes-blob'
 
+/** 子议题树的原生操作提示；只放行按钮关联的固定提示，不翻译整块用户标题。 */
+export const SUB_ISSUE_ACTION_TOOLTIP_SELECTOR =
+  '[role="tree"] [role="treeitem"] .PRIVATE_TreeView-item-content-text ' +
+  '[class*="actionBar__"] > button[data-component="IconButton"][aria-haspopup="true"][aria-labelledby] + ' +
+  'span[data-component="Tooltip"][popover]'
+
 /** 代码扫描将诊断界面插入代码表格；只重入警报说明，代码行仍整块跳过 */
 export const SCANNING_REENTRY_CLASS = 'code-scanning-alert-warning-message'
 export const SCANNING_TIMELINE_SELECTOR = '.code-scanning-timeline'
 export const SCANNING_REENTRY_SELECTOR = `${SCANNING_TIMELINE_SELECTOR}, .js-file-line-container aside:is(.${SCANNING_REENTRY_CLASS}, :has(> .cs-message.code-scanning-font-size-inherit))`
 
-/** 扫描工具可自定义标题；仅放行这些已收录的 CodeQL 标准标题 */
+/** 扫描工具可自定义标题；仅放行已收录的标准诊断标题与 CWE 名称。 */
 export const SCANNING_TITLE_SELECTOR =
   'react-partial[partial-name="code-scanning-alert-show-header"] h1.text-wrap-balance > span:first-child'
 /** 警报列表标题本身被 ListView 通用忽略规则跳过；只在扫描列表页按已知名称放行。 */
@@ -457,7 +463,10 @@ export const SCANNING_TITLES: ReadonlySet<string> = new Set([
   'Incomplete URL substring sanitization',
   'Replacement of a substring with itself',
   'Incomplete regular expression for hostnames',
-  'Incomplete string escaping or encoding'
+  'Incomplete string escaping or encoding',
+  'DOM text reinterpreted as HTML',
+  'CWE-23 - Relative Path Traversal',
+  'CWE-770 - Allocation of Resources Without Limits or Throttling'
 ])
 
 /** PR 检查列表中的已知应用检查名称；只完整匹配，不翻译任意工作流或检查名。 */
@@ -467,7 +476,8 @@ export const PULL_CHECK_TITLES: ReadonlySet<string> = new Set([
   'GitHub Advanced Security',
   'GitHub Advanced Security / CodeQL',
   'GitHub Advanced Security / Trivy',
-  'GitHub Advanced Security / zizmor'
+  'GitHub Advanced Security / zizmor',
+  'Dependabot config file validation'
 ])
 
 /**

@@ -63,6 +63,7 @@ import {
   SCANNING_TITLE_SELECTOR,
   SCANNING_TITLES,
   SKIP_TAG_RELEASE_SELECTORS,
+  SUB_ISSUE_ACTION_TOOLTIP_SELECTOR,
   TRANSLATABLE_ATTRIBUTES
 } from './ignore'
 import {
@@ -178,6 +179,20 @@ const TIME_FALLBACK_DATE_RE =
 const TIME_FALLBACK_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** GitHub 的账单明细会原生输出“1月 2026”；只在日期标识列调整为中文年月顺序。 */
 const BILLING_LOCAL_MONTH_RE = /^(\s*)(1[0-2]|[1-9])月\s+(\d{4})(\s*)$/
+/** 原生转换弹窗的分类名称只查默认分类表，避免把自定义分类误当成通用界面文字。 */
+const DISCUSSION_CATEGORY_OPTION_SELECTOR =
+  '[role="dialog"][data-component="Dialog"] select[data-component="Select"] > option[data-component="Select.Option"][value^="DIC_"]'
+const ISSUE_DESCRIPTION_HINT_SELECTOR = '.markdown-body[data-testid="markdown-body"]'
+/** GitHub 的管理员署名是“显示名 Admin”，公开视图和管理员视图使用不同的原生身份容器。 */
+const DISCUSSION_ADMIN_IDENTITY_SELECTOR = [
+  '#partial-discussion-header .gh-header-show .color-fg-muted.my-1 > span.Link--secondary.text-bold',
+  '.sticky-header-container .author > span.d-none.d-md-inline-block',
+  '.sticky-header-container .author > div.flex-column.Truncate > span.Truncate-text.text-bold',
+  '.timeline-comment-header-text .Truncate > :is(a[data-hovercard-type="user"], span).Truncate > div.flex-column.Truncate > span.Truncate-text.text-bold',
+  'discussion-spotlight-preview span.Truncate-text.Truncate-text--primary[aria-label]',
+  '#sidebar-events .discussion-event-wrapper .discussion-event-timeline-item > .TimelineItem-body > strong.css-truncate'
+].join(', ')
+const DISCUSSION_ADMIN_SUFFIX_RE = /\S\s+Admin\s*$/
 const BILLING_DATE_CELL_SELECTOR = 'react-app[app-name="billing-app"] [data-testid="usage-table"] [data-testid="identifier-td"]'
 /** relative-time 认可的 hour-cycle 取值，其余按浏览器默认 */
 const HOUR_CYCLES: ReadonlySet<string> = new Set(['h11', 'h12', 'h23', 'h24'])
@@ -201,9 +216,10 @@ const NON_SPACE_RE = /\S/
 const SKIP_TAGS: ReadonlySet<string> = new Set([...[...IGNORE_TAGS].map(tag => tag.toLowerCase()), 'head'])
 const SKIP_TAG_SELECTOR = [...SKIP_TAGS, ...TIME_TAGS].join(', ')
 const SUGGESTION_REENTRY_SELECTOR = REENTRY_SELECTORS.join(', ')
-/** 检查服务把固定扫描结果也放在 Markdown 容器内；仅按下方完整句型重新进入。 */
+/** 检查服务把固定扫描结果和配置验证摘要放在 Markdown 容器内；仅按完整句型与检查签名重新进入。 */
 const PULL_CHECK_SUMMARY_SELECTOR = '.js-selected-check-run [id^="check_run_"] > .markdown-body'
 const PULL_CHECK_PATH_RE = /^\/[^/]+\/[^/]+\/pull\/[1-9]\d*\/checks\/?$/
+const CHECK_RUN_PATH_RE = /^\/[^/]+\/[^/]+\/(?:runs\/|actions\/runs\/[1-9]\d*\/job\/)([1-9]\d*)\/?$/
 const PULL_CHECK_SUMMARY_FRAGMENT_SELECTOR = [
   PULL_CHECK_SUMMARY_SELECTOR + ' > h2.f3',
   PULL_CHECK_SUMMARY_SELECTOR + ' > .ml-0 > p',
@@ -215,7 +231,8 @@ const REENTRY_SELECTOR = [
   SUGGESTION_REENTRY_SELECTOR,
   SCANNING_REENTRY_SELECTOR,
   PULL_CHECK_SUMMARY_FRAGMENT_SELECTOR,
-  PACKAGE_VERSION_BADGE_SELECTOR
+  PACKAGE_VERSION_BADGE_SELECTOR,
+  SUB_ISSUE_ACTION_TOOLTIP_SELECTOR
 ].join(', ')
 const RELEASE_SELECTOR = SKIP_TAG_RELEASE_SELECTORS.join(', ')
 /** 重新进入区域不越过的祖先：跳过标签、时间元素、显式退出标记、纯代码容器 */
@@ -258,7 +275,10 @@ const OBSERVED_ATTRIBUTES = [
     'name',
     'role',
     'data-component',
+    'data-testid',
+    'data-hovercard-type',
     'aria-haspopup',
+    'popover',
     // 账单图表切换月份 / 模型视图时，Portal 表格可能复用原节点。
     'aria-pressed',
     // 非按钮 input 不再禁用时还原规则写入的 value
@@ -396,11 +416,30 @@ function soleListItem(region: Element): Element | null {
   return withSoleText(soleChild(soleChild(region, 'ul'), 'li'))
 }
 
+/** React 议题空描述：唯一的原生帮助 span，普通 Markdown 段落和带退出标记的节点不放行。 */
+function soleDescriptionHint(region: Element): Element | null {
+  const child = region.firstElementChild
+  if (
+    child === null ||
+    child !== region.lastElementChild ||
+    child.localName !== 'span' ||
+    !safeMatches(child, '[class*="MarkdownViewerHelpText__"]') ||
+    safeMatches(child, EXIT_SELECTOR)
+  )
+    return null
+  for (let node = region.firstChild; node; node = node.nextSibling) {
+    if (node !== child && !(isTextNode(node) && !NON_SPACE_RE.test(node.data))) return null
+  }
+  return withSoleText(child)
+}
+
 /** 判断占位文字的区域根：元素是区域里唯一的段落、唯一的列表或其中唯一的列表项时为区域，否则为元素自身 */
 function placeholderRegionOf(element: Element): Element {
   const parent = element.parentElement
   if (parent === null) return element
   switch (element.localName) {
+    case 'span':
+      return soleDescriptionHint(parent) === element ? parent : element
     case 'p':
       return soleParagraph(parent) === element ? parent : element
     case 'ul':
@@ -692,7 +731,103 @@ export function createTranslator(options: TranslatorOptions): Translator {
   }
 
   const pullCheckSummaryFragments = new Set<Element>()
+  const dependabotCheckLinks = new Set<Element>()
   const packageVersionBadges = new Set<Element>()
+  const discussionAdminNodes = new Set<Text>()
+  const subIssueActionTooltips = new Set<Element>()
+
+  /** 子议题操作提示位于受保护的树项标题中；只放行与原生省略号按钮关联的固定提示。 */
+  function isSubIssueActionTooltip(element: Element): boolean {
+    if (!pages.includes('issues') || !safeMatches(element, SUB_ISSUE_ACTION_TOOLTIP_SELECTOR)) return false
+    const button = element.previousElementSibling
+    const content = element.closest('.PRIVATE_TreeView-item-content-text')
+    if (
+      !element.id ||
+      button?.getAttribute('aria-labelledby') !== element.id ||
+      element.childNodes.length !== 1 ||
+      !isTextNode(element.firstChild) ||
+      normalizeText(records.peekText(element.firstChild)) !== 'More list item action bar'
+    )
+      return false
+    for (let current: Element | null = element; current; current = current.parentElement) {
+      if (safeMatches(current, HARD_SKIP_SELECTOR) || (current !== content && elementMatches(ignore, current))) return false
+    }
+    subIssueActionTooltips.add(element)
+    return true
+  }
+
+  /** 按变动附近的树项补判，支持先插入提示、后关联按钮，以及节点复用。 */
+  function refreshSubIssueActionTooltips(roots: Iterable<Element>): void {
+    if (!pages.includes('issues')) return
+    const candidates = new Set<Element>()
+    for (const root of roots) {
+      if (!root.isConnected) continue
+      if (safeMatches(root, SUB_ISSUE_ACTION_TOOLTIP_SELECTOR)) candidates.add(root)
+      const content = root.closest('.PRIVATE_TreeView-item-content-text')
+      for (const tooltip of (content ?? root).querySelectorAll('span[data-component="Tooltip"][popover]')) candidates.add(tooltip)
+    }
+    for (const tooltip of candidates) if (isSubIssueActionTooltip(tooltip)) walkTree(tooltip, 'translate')
+  }
+
+  /** 仅放行原生管理员署名的第一个文本节点；作者姓名、登录名和正文仍使用原有保护。 */
+  function discussionAdminIdentityNode(element: Element): Text | null {
+    if (!pages.includes('discussions') || !/^\/[^/]+\/[^/]+\/discussions\/[1-9]\d*\/?$/.test(host.location.pathname)) return null
+    if (!safeMatches(element, DISCUSSION_ADMIN_IDENTITY_SELECTOR)) return null
+    const identity = element.closest('a.author, span.author, a[data-hovercard-type="user"]')
+    for (let current: Element | null = element; current; current = current.parentElement) {
+      if (safeMatches(current, HARD_SKIP_SELECTOR) || (current !== identity && elementMatches(ignore, current))) return null
+    }
+    const node = [...element.childNodes].find(child => !isTextNode(child) || NON_SPACE_RE.test(records.peekText(child)))
+    if (!isTextNode(node) || !DISCUSSION_ADMIN_SUFFIX_RE.test(records.peekText(node))) return null
+    const separator = element.firstElementChild
+    if (separator && !(safeMatches(separator, 'span.color-fg-muted') && /^[•·]$/.test(normalizeText(separator.textContent ?? ''))))
+      return null
+    if (element.closest('discussion-spotlight-preview')) {
+      const label = records.attributeSource(element, 'aria-label', element.getAttribute('aria-label'))
+      if (label !== 'Posted as Admin') return null
+    }
+    return node
+  }
+
+  /** 只检查变动附近的身份容器，并重判已写过的少量节点；不扫描每次变动的整页或放开作者链接。 */
+  function refreshDiscussionAdminIdentities(roots: Iterable<Element>): void {
+    const candidates = new Set<Element>()
+    for (const node of [...discussionAdminNodes]) {
+      const parent = node.parentElement
+      if (!node.isConnected || !parent || discussionAdminIdentityNode(parent) !== node) {
+        bilingual.forget(node)
+        translatedValues.delete(node)
+        records.restoreText(node)
+        discussionAdminNodes.delete(node)
+      } else candidates.add(parent)
+    }
+    if (!pages.includes('discussions')) return
+    for (const root of roots) {
+      if (!root.isConnected) continue
+      const parent = root.closest(DISCUSSION_ADMIN_IDENTITY_SELECTOR)
+      if (parent) candidates.add(parent)
+      for (const element of root.querySelectorAll(DISCUSSION_ADMIN_IDENTITY_SELECTOR)) candidates.add(element)
+    }
+    const role = translate('Admin')
+    for (const element of candidates) {
+      const node = discussionAdminIdentityNode(element)
+      if (!node) continue
+      const source = sourceOf(node)
+      if (source === CONTESTED) continue
+      if (role === undefined) {
+        restoreSource(node, source)
+        discussionAdminNodes.delete(node)
+        continue
+      }
+      writeTranslation(
+        node,
+        source,
+        source.replace(/Admin(?=\s*$)/, () => role),
+        { forceHover: true }
+      )
+      discussionAdminNodes.add(node)
+    }
+  }
 
   /** 原文模板只把直接子元素当槽位，不读取代码、链接及工具输出的内容。 */
   function checkSummaryTemplate(element: Element): string {
@@ -701,19 +836,88 @@ export function createTranslator(options: TranslatorOptions): Translator {
     )
   }
 
+  /** 运行详情和 PR 检查页共用原生检查摘要；普通 Markdown 页不进入。 */
+  function isCheckSummaryPage(): boolean {
+    return (
+      (pages.includes('pulls') && PULL_CHECK_PATH_RE.test(host.location.pathname)) ||
+      (pages.includes('actions') && CHECK_RUN_PATH_RE.test(host.location.pathname))
+    )
+  }
+
+  /** Dependabot 的完整固定成功摘要及官方外链签名，不把任意检查输出当作界面。 */
+  function isDependabotCheckSummary(body: Element): boolean {
+    if (!isCheckSummaryPage() || !safeMatches(body, PULL_CHECK_SUMMARY_SELECTOR)) return false
+    const run = body.parentElement
+    if (
+      !run ||
+      !/^check_run_[1-9]\d*$/.test(run.id) ||
+      !run.closest('.js-selected-check-run') ||
+      run.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR)
+    )
+      return false
+    const runRoute = CHECK_RUN_PATH_RE.exec(host.location.pathname)
+    if (runRoute && run.id !== `check_run_${runRoute[1]}`) return false
+    if (!runRoute) {
+      const ids = new URL(host.location.href).searchParams.getAll('check_run_id')
+      if (ids.length > 0 && (ids.length !== 1 || run.id !== `check_run_${ids[0]}`)) return false
+    }
+    if (body.children.length !== 2) return false
+    const heading = body.firstElementChild!
+    const content = body.lastElementChild!
+    const paragraph = content.firstElementChild
+    if (
+      !safeMatches(heading, 'h2.f3') ||
+      heading.children.length !== 0 ||
+      checkSummaryTemplate(heading) !== 'Dependabot config file validation' ||
+      !safeMatches(content, 'div.ml-0') ||
+      content.children.length !== 1 ||
+      !paragraph ||
+      !safeMatches(paragraph, 'p[dir="auto"]') ||
+      paragraph.children.length !== 0 ||
+      checkSummaryTemplate(paragraph) !== 'All changes look good'
+    )
+      return false
+    const links: Element[] = []
+    for (const child of run.children) {
+      if (child === body || !safeMatches(child, 'div.tmp-mx-4.tmp-mb-4') || child.children.length !== 1) continue
+      const link = child.firstElementChild!
+      if (
+        link.localName !== 'a' ||
+        ![...link.children].every(element => element.localName === 'svg' && element.getAttribute('aria-hidden') === 'true') ||
+        normalizeText(
+          childTexts(link)
+            .map(node => records.peekText(node))
+            .join('')
+        ) !== 'View more details on Dependabot'
+      )
+        continue
+      try {
+        if (new URL(link.getAttribute('href') ?? '', host.location.href).href === 'https://dependabot-api.githubapp.com/') links.push(link)
+      } catch {
+        /* 非官方或无效的外链不构成检查摘要签名。 */
+      }
+    }
+    if (links.length !== 1) return false
+    dependabotCheckLinks.add(links[0]!)
+    return true
+  }
+
   /** 只允许 GitHub 扫描摘要的固定句型，任意作业的自定义 Markdown 仍受保护。 */
   function isPullCheckSummaryFragment(element: Element): boolean {
-    if (
-      !pages.includes('pulls') ||
-      !PULL_CHECK_PATH_RE.test(host.location.pathname) ||
-      !safeMatches(element, PULL_CHECK_SUMMARY_FRAGMENT_SELECTOR) ||
-      element.closest(HARD_SKIP_SELECTOR)
-    )
+    if (!isCheckSummaryPage() || !safeMatches(element, PULL_CHECK_SUMMARY_FRAGMENT_SELECTOR) || element.closest(HARD_SKIP_SELECTOR))
       return false
     const body = element.closest('.markdown-body')
     if (!body || !/^check_run_[1-9]\d*$/.test(body.parentElement?.id ?? '') || body.parentElement?.closest('.markdown-body, .comment-body'))
       return false
     const template = checkSummaryTemplate(element)
+    if (isDependabotCheckSummary(body)) {
+      if (element === body.firstElementChild || element === body.lastElementChild?.firstElementChild) {
+        pullCheckSummaryFragments.add(element)
+        return true
+      }
+    }
+    // 原有 CodeQL 摘要仅用于 PR 检查页，不扩大其他工具 Markdown 的翻译边界。
+    if (!pages.includes('pulls') || !PULL_CHECK_PATH_RE.test(host.location.pathname)) return false
     let allowed = false
     if (element.localName === 'h2' && element.children.length === 0) {
       allowed = template === 'No new alerts in code changed by this pull request' || /^\d+ configurations? not found$/.test(template)
@@ -751,8 +955,33 @@ export function createTranslator(options: TranslatorOptions): Translator {
     return allowed
   }
 
+  /** 标题、成功说明和外链可分批插入或复用；签名恢复后重判两段固定文案。 */
+  function refreshDependabotCheckSummaries(elements: Iterable<Element>): void {
+    if (!isCheckSummaryPage()) return
+    const runs = new Set<Element>()
+    for (const element of elements) {
+      if (!element.isConnected) continue
+      const run = element.closest('[id^="check_run_"]')
+      if (run) runs.add(run)
+      else for (const child of element.querySelectorAll('.js-selected-check-run [id^="check_run_"]')) runs.add(child)
+    }
+    for (const run of runs) {
+      for (const body of run.children) {
+        if (!isDependabotCheckSummary(body)) continue
+        for (const fragment of [body.firstElementChild!, body.lastElementChild!.firstElementChild!]) {
+          if (isPullCheckSummaryFragment(fragment)) walkTree(fragment, 'translate')
+        }
+      }
+    }
+  }
+
   function isReentryHere(element: Element): boolean {
-    return isReentry(element, pages.includes('security')) || isPullCheckSummaryFragment(element) || isPackageVersionBadge(element)
+    return (
+      isReentry(element, pages.includes('security')) ||
+      isPullCheckSummaryFragment(element) ||
+      isPackageVersionBadge(element) ||
+      isSubIssueActionTooltip(element)
+    )
   }
 
   /** 只放行包版本页的固定状态，不放行版本号、任意标签或用户正文。 */
@@ -783,9 +1012,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
     return normalizeText(sourceTextOf(title)) === 'Duplicate issue' && normalizeText(sourceTextOf(preview)) === 'Duplicate of #'
   }
 
-  /** 文本节点的译文：词典未命中时再按所在区域查区域词条（见 ContextualRule） */
+  /** 文本节点的译文：原生分类只查默认名称，其余在词典未命中时再查区域词条（见 ContextualRule）。 */
   function translateNode(node: Text, source: string): string | undefined {
     const parent = node.parentElement
+    if (parent?.localName === 'option' && pages.includes('issues') && safeMatches(parent, DISCUSSION_CATEGORY_OPTION_SELECTOR)) {
+      contextualNodes.add(node)
+      return matcher.contextual(source, pages).find(([selector]) => selector === DISCUSSION_CATEGORY_OPTION_SELECTOR)?.[1]
+    }
     const billingMonth = BILLING_LOCAL_MONTH_RE.exec(source)
     if (billingMonth && pages.includes('settings') && parent?.closest(BILLING_DATE_CELL_SELECTOR)) {
       const translated = translate(`${TIME_FALLBACK_MONTHS[Number(billingMonth[2]) - 1]} ${billingMonth[3]}`)
@@ -814,7 +1047,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
     const translated = translate(source)
     if (translated !== undefined || !matcher.hasContextual(pages)) {
-      contextualNodes.delete(node)
+      if (translated !== undefined && isIssueDescriptionHint(node, source)) contextualNodes.add(node)
+      else contextualNodes.delete(node)
       return translated
     }
     if (parent === null) return undefined
@@ -845,7 +1079,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (source === CONTESTED) continue
       const parent = node.parentElement
       const hintRegion = parent && placeholderRegionOf(parent)
-      const formHint = hintRegion && isAdvisoryDescriptionHint(node, source) && isOuterIgnoredRoot(hintRegion)
+      const formHint =
+        hintRegion && (isAdvisoryDescriptionHint(node, source) || isIssueDescriptionHint(node, source)) && isOuterIgnoredRoot(hintRegion)
       if (parent && insideSkipped(parent) && !formHint) restoreSource(node, source)
       else applyText(node, source, false)
     }
@@ -918,6 +1153,14 @@ export function createTranslator(options: TranslatorOptions): Translator {
   }
 
   function noteTextMiss(node: Text, source: string): void {
+    // 合成身份里的姓名不进入通用未翻译收集；角色尾缀由专用结构处理。
+    if (DISCUSSION_ADMIN_SUFFIX_RE.test(source) && node.parentElement && discussionAdminIdentityNode(node.parentElement) === node) return
+    if (
+      node.parentElement?.localName === 'option' &&
+      pages.includes('issues') &&
+      safeMatches(node.parentElement, DISCUSSION_CATEGORY_OPTION_SELECTOR)
+    )
+      return
     if (!shouldCollect(node, source)) return
     const text = normalizeText(source)
     if (textMisses.get(node) === text) return
@@ -1184,6 +1427,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
    */
   function applyJoined(nodes: readonly Text[], sources: readonly (string | Contested)[], region?: Element): boolean {
     if (sources.includes(CONTESTED) || meaningfulCount(sources as string[]) < 2) return false
+    const parent = nodes[0]?.parentElement
+    // 原生分类是单一文本节点；异常拆分时也不能绕过分类白名单落入全局词典。
+    if (parent?.localName === 'option' && pages.includes('issues') && safeMatches(parent, DISCUSSION_CATEGORY_OPTION_SELECTOR)) return false
     const source = (sources as string[]).join('')
     const translated = translate(source)
     if (translated === undefined) return false
@@ -1878,12 +2124,17 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
     // scope 自身是纯代码容器、显式退出标记等时，其中的区域都不能重新进入
     if (safeMatches(scope, HARD_SKIP_SELECTOR)) return
+    if (pages.includes('issues')) {
+      for (const tooltip of scope.querySelectorAll('span[data-component="Tooltip"][popover]')) {
+        if (isSubIssueActionTooltip(tooltip)) walkTree(tooltip, mode)
+      }
+    }
     if (pages.includes('packages')) {
       for (const badge of scope.querySelectorAll('span.Label[data-view-component]')) {
         if (isPackageVersionBadge(badge)) walkTree(badge, mode)
       }
     }
-    if (pages.includes('pulls') && PULL_CHECK_PATH_RE.test(host.location.pathname)) {
+    if (isCheckSummaryPage()) {
       for (const fragment of scope.querySelectorAll('h2.f3, .ml-0 > p, .ml-0 > h3')) {
         if (isPullCheckSummaryFragment(fragment)) walkTree(fragment, mode)
       }
@@ -1973,6 +2224,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     walk(root, mode)
     for (const figure of [...copilotCodeBlocks.keys()]) translateCopilotCodeBlock(figure)
     refreshAuditDetails([root])
+    refreshDiscussionAdminIdentities([root])
     endRound()
   }
 
@@ -2121,6 +2373,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
     for (const element of reshaped) translateCopilotCodeBlocks(element)
     for (const figure of [...copilotCodeBlocks.keys()]) translateCopilotCodeBlock(figure)
     refreshAuditDetails([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshDependabotCheckSummaries([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshDiscussionAdminIdentities([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshSubIssueActionTooltips([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     endRound()
   }
 
@@ -2147,6 +2402,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
 
   function processRoots(roots: ReadonlySet<Element>): void {
     rejudgeContextualNodes()
+    for (const tooltip of [...subIssueActionTooltips]) {
+      if (!tooltip.isConnected || !isSubIssueActionTooltip(tooltip)) {
+        restoreSubtree(tooltip)
+        forgetWithin(tooltip)
+        subIssueActionTooltips.delete(tooltip)
+      }
+    }
     for (const control of [...packageCopyControls]) translatePackageCopyControl(control)
     restoreTrackedTimeFallbacks()
     for (const placeholder of [...editorPlaceholders]) translateEditorPlaceholder(placeholder)
@@ -2155,6 +2417,19 @@ export function createTranslator(options: TranslatorOptions): Translator {
         restoreSubtree(fragment)
         forgetWithin(fragment)
         pullCheckSummaryFragments.delete(fragment)
+      }
+    }
+    // 外链在摘要正文外，移入用户内容或失去原生检查容器时也必须恢复。
+    for (const link of [...dependabotCheckLinks]) {
+      if (
+        !link.isConnected ||
+        !isCheckSummaryPage() ||
+        !link.closest('.js-selected-check-run') ||
+        link.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR)
+      ) {
+        restoreSubtree(link)
+        forgetWithin(link)
+        dependabotCheckLinks.delete(link)
       }
     }
     // GitHub 可复用同一节点；移入正文或不再是固定徽标时还原原文。
@@ -2346,10 +2621,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
   }
 
   /**
-   * 占位区域根（自身不是退出标记）里的占位文本节点，且是写过译文的节点或占位原文；否则 null。占位区域根有三种：
+   * 占位区域根（自身不是退出标记）里的占位文本节点，且是写过译文的节点或占位原文；否则 null。占位区域根包括：
    * 预览窗格（PLACEHOLDER_SELECTOR），节点是其中唯一的文本节点；经典评论框预览区（CLASSIC_PREVIEW_SELECTOR），
    * 节点是其中唯一段落里的文本节点（见 soleParagraph）；赞助等级说明（PLACEHOLDER_LIST_SELECTOR），
-   * 节点是其中唯一列表项里的文本节点（见 soleListItem）。
+   * 节点是其中唯一列表项里的文本节点（见 soleListItem）；议题空描述里唯一的原生帮助 span（见 soleDescriptionHint）。
    * 先做不查选择器的判断：忽略区域里的变动种子都会走到这里
    */
   function placeholderNode(region: Element): Text | null {
@@ -2363,12 +2638,18 @@ export function createTranslator(options: TranslatorOptions): Translator {
       selector = PLACEHOLDER_SELECTOR
     } else {
       const paragraph = soleParagraph(region)
-      node = (paragraph ?? soleListItem(region))?.firstChild
-      selector = paragraph ? CLASSIC_PREVIEW_SELECTOR : PLACEHOLDER_LIST_SELECTOR
+      const description = soleDescriptionHint(region)
+      node = (paragraph ?? soleListItem(region) ?? description)?.firstChild
+      selector = paragraph ? CLASSIC_PREVIEW_SELECTOR : description ? ISSUE_DESCRIPTION_HINT_SELECTOR : PLACEHOLDER_LIST_SELECTOR
     }
     if (!isTextNode(node)) return null
     // 写过译文的节点按记录判断（解析器在译文后追加的文字由 sourceOf 识别），没有记录时看当前文字
-    if (!records.hasText(node) && !PLACEHOLDER_TEXTS.has(normalizeText(node.data)) && !isAdvisoryDescriptionHint(node, node.data))
+    if (
+      !records.hasText(node) &&
+      !PLACEHOLDER_TEXTS.has(normalizeText(node.data)) &&
+      !isAdvisoryDescriptionHint(node, node.data) &&
+      !isIssueDescriptionHint(node, node.data)
+    )
       return null
     return safeMatches(region, selector) && !safeMatches(region, EXIT_SELECTOR) ? node : null
   }
@@ -2385,8 +2666,30 @@ export function createTranslator(options: TranslatorOptions): Translator {
     if (source === CONTESTED) return
     const region = node.parentElement?.parentElement
     const advisory = region && safeMatches(region, ADVISORY_DESCRIPTION_HINT_SELECTOR)
-    if (advisory ? !isAdvisoryDescriptionHint(node, source) : !PLACEHOLDER_TEXTS.has(normalizeText(source))) return
+    const description = region && safeMatches(region, ISSUE_DESCRIPTION_HINT_SELECTOR) && soleDescriptionHint(region) === node.parentElement
+    if (
+      description
+        ? !isIssueDescriptionHint(node, source)
+        : advisory
+          ? !isAdvisoryDescriptionHint(node, source)
+          : !PLACEHOLDER_TEXTS.has(normalizeText(source))
+    )
+      return
     applyText(node, source, false)
+    if (description) contextualNodes.add(node)
+  }
+
+  function isIssueDescriptionHint(node: Text, source: string): boolean {
+    const hint = node.parentElement
+    const region = hint?.parentElement
+    return (
+      pages.includes('issues') &&
+      normalizeText(source) === 'No description provided.' &&
+      !!region &&
+      soleDescriptionHint(region) === hint &&
+      safeMatches(region, ISSUE_DESCRIPTION_HINT_SELECTOR) &&
+      !safeMatches(region, EXIT_SELECTOR)
+    )
   }
 
   /** 新建公告表单的固定帮助段落；相同原文出现在作者正文或别的表单时不放行。 */
@@ -3055,8 +3358,11 @@ export function createTranslator(options: TranslatorOptions): Translator {
       const root = doc.documentElement
       if (root) restoreSubtree(root)
       for (const node of contextualNodes) records.restoreText(node)
+      for (const node of discussionAdminNodes) records.restoreText(node)
+      for (const tooltip of subIssueActionTooltips) restoreSubtree(tooltip)
       for (const nodes of auditDetailsTables.values()) for (const node of nodes) records.restoreText(node)
       for (const placeholder of editorPlaceholders) restoreSubtree(placeholder)
+      for (const link of dependabotCheckLinks) restoreSubtree(link)
       for (const state of copilotCodeBlocks.values()) {
         for (const node of state.texts) {
           bilingual.forget(node)
@@ -3066,9 +3372,12 @@ export function createTranslator(options: TranslatorOptions): Translator {
       }
       records.clear()
       contextualNodes.clear()
+      discussionAdminNodes.clear()
+      subIssueActionTooltips.clear()
       auditDetailsTables.clear()
       pullCheckTitleNodes.clear()
       pullCheckSummaryFragments.clear()
+      dependabotCheckLinks.clear()
       packageVersionBadges.clear()
       featurePreviewDescriptions.clear()
       editorPlaceholders.clear()

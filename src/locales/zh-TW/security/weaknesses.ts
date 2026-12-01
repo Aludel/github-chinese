@@ -11,11 +11,13 @@ export default {
         'Improper Neutralization of Special Elements used in a Command': '命令中的特殊元素處理不當',
         'Untrusted Search Path': '不受信任的搜尋路徑',
         'Improper Limitation of a Pathname to a Restricted Directory': '未正確將路徑名稱限制於受限目錄內',
+        'Relative Path Traversal': '相對路徑周遊',
         'Improper Resolution of Path Equivalence': '路徑等價關係解析不當',
         'Improper Link Resolution Before File Access': '存取檔案前連結解析不當',
         'Improper Neutralization of Special Elements in Output Used by a Downstream Component': '下游元件所用輸出中的特殊元素處理不當',
         'Improper Neutralization of Special Elements used in an OS Command': '作業系統命令中的特殊元素處理不當',
         'Improper Neutralization of Input During Web Page Generation': '網頁產生期間的輸入處理不當',
+        'Improper Neutralization of Script-Related HTML Tags in a Web Page': '網頁中指令碼相關 HTML 標籤處理不當',
         'Improper Neutralization of Argument Delimiters in a Command': '命令中的引數分隔符處理不當',
         'XML Injection': 'XML 注入',
         'Improper Neutralization of CRLF Sequences': 'CRLF 序列處理不當',
@@ -98,6 +100,8 @@ export default {
           '產品接收輸入或資料，但未驗證或未正確驗證輸入是否具備安全且正確處理資料所需的屬性。',
         'The product uses external input to construct a pathname that is intended to identify a file or directory that is located underneath a restricted parent directory, but the product does not properly neutralize special elements within the pathname that can cause the pathname to resolve to a location that is outside of the restricted directory.':
           '產品使用外部輸入建構路徑名稱，原意是指向受限父目錄下的檔案或目錄，但未正確處理路徑名稱中可能使其解析至受限目錄以外位置的特殊元素。',
+        'The product uses external input to construct a pathname that should be within a restricted directory, but it does not properly neutralize sequences such as .. that can resolve to a location that is outside of that directory.':
+          '產品使用外部輸入建構本應位於受限目錄內的路徑名稱，但未正確處理 .. 等可能解析至該目錄以外位置的序列。',
         'The product is vulnerable to file system contents disclosure through path equivalence. Path equivalence involves the use of special characters in file and directory names. The associated manipulations are intended to generate multiple names for the same object.':
           '產品可能因路徑等價關係而洩漏檔案系統內容。路徑等價關係涉及在檔案名稱和目錄名稱中使用特殊字元。相關操作旨在為同一物件產生多個名稱。',
         'The product attempts to access a file based on the filename, but it does not properly prevent that filename from identifying a link or shortcut that resolves to an unintended resource.':
@@ -108,6 +112,8 @@ export default {
           '產品使用來自上游元件且受外部影響的輸入建構作業系統命令的全部或部分內容，但在傳送至下游元件之前，未處理或未正確處理可能改變預期作業系統命令的特殊元素。',
         'The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.':
           '產品在將使用者可控制的輸入放入作為網頁提供給其他使用者的輸出之前，未處理或未正確處理該輸入。',
+        'The product receives input from an upstream component, but it does not neutralize or incorrectly neutralizes special characters such as <, >, and & that could be interpreted as web-scripting elements when they are sent to a downstream component that processes web pages.':
+          '產品接收來自上游元件的輸入，但未處理或未正確處理 <、> 和 & 等特殊字元，導致它們在傳送至處理網頁的下游元件時可能被解譯為網頁指令碼元素。',
         'The product constructs a string for a command to be executed by a separate component in another control sphere, but it does not properly delimit the intended arguments, options, or switches within that command string.':
           '產品建構了一個命令字串，供另一控制範圍中的獨立元件執行，但未在該命令字串中正確分隔預期的引數、選項或開關。',
         'The product does not properly neutralize special elements that are used in XML, allowing attackers to modify the syntax, content, or commands of the XML before it is processed by an end system.':

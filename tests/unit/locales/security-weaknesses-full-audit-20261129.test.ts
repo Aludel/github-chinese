@@ -16,13 +16,17 @@ const REPORTED_TITLE_VARIANTS = [
   'Improper Restriction of Operations within the Bounds of a Memory Buffe ...',
   'Improper Authentication',
   'Improper Neutralization of Special Elements used in a Command',
-  'Untrusted Search Path'
+  'Untrusted Search Path',
+  'Relative Path Traversal',
+  'Improper Neutralization of Script-Related HTML Tags in a Web Page'
 ]
 
 const REPORTED_DESCRIPTIONS = [
   'When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.',
   'The product constructs all or part of a command using externally-influenced input from an upstream component, but it does not neutralize or incorrectly neutralizes special elements that could modify the intended command when it is sent to a downstream component.',
-  "The product searches for critical resources using an externally-supplied search path that can point to resources that are not under the product's direct control."
+  "The product searches for critical resources using an externally-supplied search path that can point to resources that are not under the product's direct control.",
+  'The product uses external input to construct a pathname that should be within a restricted directory, but it does not properly neutralize sequences such as .. that can resolve to a location that is outside of that directory.',
+  'The product receives input from an upstream component, but it does not neutralize or incorrectly neutralizes special characters such as <, >, and & that could be interpreted as web-scripting elements when they are sent to a downstream component that processes web pages.'
 ]
 
 function escapeHtml(value: string): string {

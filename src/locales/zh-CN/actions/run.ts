@@ -80,6 +80,7 @@ export default {
     // 运行页导航
     'Workflow run': '工作流运行',
     'Workflow run summary': '工作流运行摘要',
+    'Dependabot config file validation': 'Dependabot 配置文件验证',
     'Workflow run graph': '工作流运行图',
     'All jobs': '所有作业',
     'Filter by job status': '按作业状态筛选',
@@ -213,6 +214,9 @@ export default {
   },
 
   scoped: {
+    // Dependabot 固定检查摘要；用户 Markdown 由检查容器的专用边界放行。
+    'All changes look good': '所有更改看起来都没问题',
+    'View more details on Dependabot': '在 Dependabot 上查看更多详细信息',
     Summary: '摘要',
     Usage: '使用情况',
     Jobs: '作业',

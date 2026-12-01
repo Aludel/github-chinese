@@ -799,6 +799,10 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['Opened this issue (their first)']
   },
   {
+    hits: [['Started 2 discussions in this repository in the past day', '过去一天内在此存储库发起了 2 个讨论']],
+    misses: ['Started 2 discussions in this repository in the past hour']
+  },
+  {
     hits: [['Started 1 discussion in octo-org/hello-world', '在 octo-org/hello-world 中发起了 1 个讨论']],
     misses: ['Started 1 discussion in octo-org']
   },

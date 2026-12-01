@@ -103,6 +103,10 @@ export default {
       /^Opened this (issue|pull request|discussion) \(their first in (@?[\w.-]+(?:\/[\w.-]+)?)\)$/,
       (_, kind: string, target: string) => `${OPENED[kind]!}此${ITEM_KINDS[kind]!}（在 ${target} 中的第一个${ITEM_KINDS[kind]!}）`
     ],
+    [
+      /^Started (\d[\d,]*) discussions? in this repository in the past (day|week|month|year)$/,
+      (_, count, period) => `过去${PERIODS[period]!}内在此存储库发起了 ${count} 个讨论`
+    ],
     [new RegExp(`^Started (\\d[\\d,]*) discussions? in ${REPO}$`), '在 $2 中发起了 $1 个讨论'],
     [new RegExp(`^Answered (\\d[\\d,]*) discussions? in ${REPO}$`), '在 $2 中回答了 $1 个讨论'],
     [/^Sponsor @([\w-]+)$/, '赞助 @$1'],
