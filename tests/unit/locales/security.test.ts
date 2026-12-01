@@ -449,10 +449,32 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   {
     hits: [
-      ['12/30 files scanned', '已扫描 12/30 个文件'],
-      ['1/1 file scanned', '已扫描 1/1 个文件']
+      ['No summary of scanned files reported by AI Scan', 'AI Scan 未报告已扫描文件的摘要'],
+      ['No summary of scanned files reported by CodeQL', 'CodeQL 未报告已扫描文件的摘要'],
+      ['No summary of scanned files reported by Custom Scanner v2', 'Custom Scanner v2 未报告已扫描文件的摘要']
     ],
-    misses: ['12 files scanned']
+    misses: ['No summary of scanned files reported by', 'No summary of scanned files reported']
+  },
+  {
+    hits: [
+      ['12/30 files scanned', '已扫描 12/30 个文件'],
+      ['1/1 file scanned', '已扫描 1/1 个文件'],
+      ['1,010/2,000 files scanned', '已扫描 1,010/2,000 个文件'],
+      ['1.01k/1.01k files scanned', '已扫描 1.01k/1.01k 个文件'],
+      ['999/1.01k files scanned', '已扫描 999/1.01k 个文件'],
+      ['1k/1.2k files scanned', '已扫描 1k/1.2k 个文件']
+    ],
+    misses: [
+      '12 files scanned',
+      '1.01k/ files scanned',
+      '1..01k/1.01k files scanned',
+      '1,01/1,000 files scanned',
+      '1.01/2 files scanned',
+      '1234,567/2,000 files scanned',
+      'foo/1.01k files scanned',
+      '1.01K/1.01K files scanned',
+      '1.01k/1.01k files scanned today'
+    ]
   },
   {
     hits: [["Unpinned 3rd party Action '构建 Github Pages' step", '步骤“构建 Github Pages”使用了未固定的第三方操作']],

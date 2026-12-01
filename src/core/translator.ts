@@ -352,7 +352,7 @@ function isReleasedTag(element: Element): boolean {
 /** 元素是否是可重新进入的区域 */
 function isReentry(element: Element, security: boolean): boolean {
   if (safeMatches(element, SCANNING_TIMELINE_SELECTOR)) {
-    return security && element.querySelector('.TimelineItem, .branch-name') !== null
+    return security && !element.closest(HARD_SKIP_SELECTOR) && element.querySelector('.TimelineItem, .branch-name') !== null
   }
   if (safeMatches(element, SCANNING_REENTRY_SELECTOR)) {
     return security && !element.parentElement?.closest(SCANNING_HARD_SKIP_SELECTOR)
@@ -695,11 +695,20 @@ export function createTranslator(options: TranslatorOptions): Translator {
    */
   function isScanningUiCodeLabel(element: Element): boolean {
     if (!pages.includes('security') || !/^\/[^/]+\/[^/]+\/security\/code-scanning\/\d+\/?$/.test(host.location.pathname)) return false
-    if (element.classList.contains('branch-name') && element.closest('.code-scanning-timeline') !== null) {
-      return normalizeText(element.textContent ?? '') === 'false positive'
-    }
-    if (element.localName !== 'code') return false
+    const timelineLabel = element.classList.contains('branch-name') && element.closest('.code-scanning-timeline') !== null
+    if (element.localName !== 'code' && !timelineLabel) return false
     const value = normalizeText(element.textContent ?? '')
+    // mitigated 也可能是真实分支名，只在原生时间线的关闭原因前缀后放行。
+    if (
+      value === 'mitigated' &&
+      element.closest('.code-scanning-timeline') !== null &&
+      element.closest('a') === null &&
+      [...element.querySelectorAll('*')].every(child => child.localName === 'span')
+    ) {
+      const prefix = element.previousSibling
+      return isTextNode(prefix) && /(?:^|\s)(?:closed this as|Closed as)$/.test(normalizeText(records.peekText(prefix)))
+    }
+    if (timelineLabel) return value === 'false positive'
     if (value === 'false_positive' || value === 'false positive') {
       // React may wrap the fixed label in an inline span, but it must not contain a link.
       return [...element.querySelectorAll('*')].every(child => child.localName === 'span')

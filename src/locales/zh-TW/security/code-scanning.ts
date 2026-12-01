@@ -257,6 +257,8 @@ export default {
     'The following configurations have reported this alert.': '以下設定回報了此警示。',
     'API upload': 'API 上傳',
     'Delete configuration': '刪除設定',
+    'Changes to code scanning configurations saved. This might take a while to propagate.':
+      '程式碼掃描設定變更已儲存，可能需要一些時間才會生效。',
 
     // 自动修正
     // Speed up the remediation of this alert with <agentic autofix | Copilot Autofix for CodeQL>
@@ -326,6 +328,8 @@ export default {
   },
   scoped: {
     'in configuration': '位於設定',
+    'configuration was deleted in branch': '設定已刪除於分支',
+    mitigated: '已緩解',
     'on branch': '位於分支',
     'false positive': '誤報',
     false_positive: '誤報',
@@ -380,6 +384,7 @@ export default {
     'Check the': '查看',
     'sort by': '排序依據',
     Tool: '工具',
+    'Vue.js component': 'Vue.js 元件',
     'View source': '查看原始碼',
     // 数据流路径：Source → Sink（sink 取图论的「匯點」）
     Source: '來源',
@@ -508,8 +513,9 @@ export default {
     [/^([\d,]+) of ([\d,]+) functions scanned$/, '已掃描 $1/$2 個函式'],
     [/^([\d,]+) of ([\d,]+) findings validated$/, '已驗證 $1/$2 個發現項目'],
     [/^Scan started by ([\w-]+(?:\[bot\])?)$/, '由 $1 啟動掃描'],
-    // 工具状态页：12/30 files scanned
-    [/^([\d,]+)\/([\d,]+) files? scanned$/, '已掃描 $1/$2 個檔案'],
+    // 工具状态页：工具名称与数量保持原样；数量可能缩写为 1.01k。
+    [/^No summary of scanned files reported by (.+)$/, '$1 未回報已掃描檔案的摘要'],
+    [/^(\d+(?:\.\d+)?k|\d{1,3}(?:,\d{3})+|\d+)\/(\d+(?:\.\d+)?k|\d{1,3}(?:,\d{3})+|\d+) files? scanned$/, '已掃描 $1/$2 個檔案'],
     // CodeQL 的受控結果句型：步驟名稱、動作參考與 ref 都保留原文。
     [/^Unpinned 3rd party Action '(.+)' step$/, '步驟「$1」使用了未固定的第三方動作'],
     [/^uses '([^']+)' with ref '([^']+)', not a pinned commit hash$/, '使用的「$1」參考為「$2」，而非固定的提交雜湊'],
