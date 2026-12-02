@@ -68,7 +68,8 @@
     "cross-spawn": "7.1.2",
     "glob": "14.0.7",
     "minimatch@10": "11.0.10",
-    "node-forge": "1.4.4"
+    "node-forge": "1.4.4",
+    "ws": "8.23.1"
   },
   "trustedDependencies": [
     "esbuild"
