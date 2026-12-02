@@ -117,6 +117,7 @@ export default {
       /^(?:([\d,]+) )?PRs merged · ([\d,]+) opened$/,
       (_, merged, opened) => `${merged ? `${merged} ` : ''}个 PR 已合并 · ${opened} 个已创建`
     ],
+    [/^PR merged · ([\d,]+)$/, '已合并的 PR · $1'],
     [/^PRs merged: ([\d,]+)$/, '已合并的 PR：$1'],
     [/^Median time to merge: ([\d,]+(?:\.\d+)?) days?$/, (_, amount) => `合并耗时中位数：${translateDuration(amount, 'day')}`],
     // 提示框的耗时在独立 strong 中，保留小数精度。

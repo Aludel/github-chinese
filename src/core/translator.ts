@@ -620,20 +620,12 @@ export function createTranslator(options: TranslatorOptions): Translator {
   const featurePreviewHeadingPrefix = 'feature-preview-dialog-heading-'
   const featurePreviewDialogSelector = '[data-component="Dialog"][role="dialog"][aria-modal="true"]'
 
-  /** 原生功能预览的说明同样使用 Markdown；只放行完整关联的标签面板，不越过用户正文或退出标记。 */
-  function isFeaturePreviewDescription(element: Element): boolean {
-    if (
-      element.localName !== 'div' ||
-      !element.classList.contains('markdown-body') ||
-      element.classList.contains('comment-body') ||
-      element.closest(HARD_SKIP_SELECTOR) ||
-      element.parentElement?.closest('.markdown-body, .comment-body')
-    )
-      return false
-    const panel = element.closest('[role="tabpanel"]')
-    const dialog = panel?.closest(featurePreviewDialogSelector)
-    const heading = panel?.querySelector('h1[data-component="Heading"][id^="' + featurePreviewHeadingPrefix + '"]')
-    if (!panel || !dialog || !heading || heading.closest('[role="tabpanel"]') !== panel) return false
+  /** 功能预览对话框中的功能开关使用固定的 On / Off 标签；验证原生 tab 关联后再允许覆盖页面词典。 */
+  function isFeaturePreviewPanel(panel: Element): boolean {
+    if (!safeMatches(panel, '[role="tabpanel"]')) return false
+    const dialog = panel.closest(featurePreviewDialogSelector)
+    const heading = panel.querySelector('h1[data-component="Heading"][id^="' + featurePreviewHeadingPrefix + '"]')
+    if (!dialog || !heading || heading.closest('[role="tabpanel"]') !== panel) return false
     const feature = heading.id.slice(featurePreviewHeadingPrefix.length)
     if (!feature || !panel.id.endsWith('-panel-' + feature)) return false
     const tabId = panel.getAttribute('aria-labelledby')
@@ -646,6 +638,49 @@ export function createTranslator(options: TranslatorOptions): Translator {
       tab.closest('[role="tablist"]') &&
       tab.closest(featurePreviewDialogSelector) === dialog
     )
+  }
+
+  function isFeaturePreviewDialog(dialog: Element): boolean {
+    return (
+      safeMatches(dialog, featurePreviewDialogSelector) && [...dialog.querySelectorAll('[role="tabpanel"]')].some(isFeaturePreviewPanel)
+    )
+  }
+
+  /** 同一个状态词在页面词典里可能是介词（On branch）；只处理功能预览面板中成对的语义开关。 */
+  function featurePreviewState(node: Text, source: string): string | undefined {
+    if (source !== 'On' && source !== 'Off') return undefined
+    const parent = node.parentElement
+    const control = parent?.closest('button,[role="radio"],[role="switch"],label')
+    if (!control || control.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR)) return undefined
+    const panel = control.closest('[role="tabpanel"]')
+    if (!panel || !isFeaturePreviewPanel(panel)) return undefined
+    const dialog = panel.closest(featurePreviewDialogSelector)
+    if (!dialog || !isFeaturePreviewDialog(dialog)) return undefined
+
+    const group = control.closest('[role="radiogroup"],[role="group"],fieldset') ?? control.parentElement
+    if (!group || group === dialog) return undefined
+    const states = new Set(
+      [...group.querySelectorAll('button,[role="radio"],[role="switch"],label')].map(item => normalizeText(sourceTextOf(item)))
+    )
+    if (!states.has('On') || !states.has('Off')) return undefined
+
+    const translated = matcher.translateRaw(source, ['common', 'dashboard'])
+    if (translated !== undefined) contextualNodes.add(node)
+    return translated
+  }
+
+  /** 原生功能预览的说明同样使用 Markdown；只放行完整关联的标签面板，不越过用户正文或退出标记。 */
+  function isFeaturePreviewDescription(element: Element): boolean {
+    if (
+      element.localName !== 'div' ||
+      !element.classList.contains('markdown-body') ||
+      element.classList.contains('comment-body') ||
+      element.closest(HARD_SKIP_SELECTOR) ||
+      element.parentElement?.closest('.markdown-body, .comment-body')
+    )
+      return false
+    const panel = element.closest('[role="tabpanel"]')
+    return panel !== null && isFeaturePreviewPanel(panel)
   }
 
   /** 关联可能晚于说明到达；仅重查变动所在的预览弹窗，失去原生结构的旧说明先还原。 */
@@ -1024,6 +1059,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
   /** 文本节点的译文：原生分类只查默认名称，其余在词典未命中时再查区域词条（见 ContextualRule）。 */
   function translateNode(node: Text, source: string): string | undefined {
     const parent = node.parentElement
+    const previewState = featurePreviewState(node, source)
+    if (previewState !== undefined) return previewState
     if (parent?.localName === 'option' && pages.includes('issues') && safeMatches(parent, DISCUSSION_CATEGORY_OPTION_SELECTOR)) {
       contextualNodes.add(node)
       return matcher.contextual(source, pages).find(([selector]) => selector === DISCUSSION_CATEGORY_OPTION_SELECTOR)?.[1]

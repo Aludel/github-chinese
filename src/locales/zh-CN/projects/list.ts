@@ -99,6 +99,8 @@ export default {
     'Project type': '项目类型',
     'Recently updated': '最近更新',
     'Least recently updated': '最久未更新',
+    // /projects 的项目列表会以小写形式显示更新时间标签。
+    updated: '更新于',
     Newest: '最新',
     Oldest: '最早',
     Name: '名称',

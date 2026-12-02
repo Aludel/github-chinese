@@ -99,6 +99,8 @@ export default {
     'Project type': '專案類型',
     'Recently updated': '最近更新',
     'Least recently updated': '最久未更新',
+    // /projects 的專案清單會以小寫形式顯示更新時間標籤。
+    updated: '更新於',
     Newest: '最新',
     Oldest: '最舊',
     Name: '名稱',

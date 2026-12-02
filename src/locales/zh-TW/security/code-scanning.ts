@@ -438,6 +438,7 @@ export default {
       'toggle-message h4, toggle-message .cs-status-message',
       {
         'Low Java analysis quality': 'Java 分析品質偏低',
+        'Could not process some files due to syntax errors': '語法錯誤導致部分檔案無法處理',
         'Failed to extract dependency information from build tool tool Gradle': '從建置工具 Gradle 擷取相依性資訊失敗',
         'Failed to extract dependency information from build tool Gradle': '從建置工具 Gradle 擷取相依性資訊失敗',
         'Java analysis failed to extract a dependency graph from Gradle': 'Java 分析無法從 Gradle 擷取相依性圖',
@@ -472,7 +473,12 @@ export default {
     [/^(.+\.[^ ]+:\d+) on branch$/, '$1 位於分支'],
     [/^Code scanning alert #([0-9]+)$/, '程式碼掃描警示 #$1'],
     [/^Warnings detected in ([\d,]+) configurations?\.$/, '$1 個設定中偵測到警告。'],
+    [/^([\d,]+) warnings?$/, '$1 則警告'],
     [/^([\d,]+) warnings? and ([\d,]+) suggestions?$/, '$1 則警告和 $2 則建議'],
+    [
+      /^A parse error occurred while processing (.+), and as a result this file could not be analyzed\. Check the syntax of the file using the python -m py_compile command and correct any invalid syntax\.$/,
+      '處理 $1 時發生剖析錯誤，因此無法分析此檔案。請使用 python -m py_compile 命令檢查檔案語法並更正無效語法。'
+    ],
     [/^([\d,]+) more$/, '另外 $1 項'],
     // 僅比對 CodeQL 標準診斷的完整說明或行內程式碼前的原始片段；百分比隨掃描結果變動。
     [

@@ -97,6 +97,8 @@ export default {
   },
   regexp: [
     [/^([\d,]+) issues? created$/, '已创建 $1 个议题'],
-    [/^([\d,]+) pull requests? created$/, '已创建 $1 个拉取请求']
+    [/^([\d,]+) pull requests? created$/, '已创建 $1 个拉取请求'],
+    [/^([\d,]+) anonymous visits$/, '$1 次匿名访问'],
+    [/^([\d,]+) logged in visits$/, '$1 次已登录访问']
   ]
 } satisfies PageDictionary

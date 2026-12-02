@@ -706,6 +706,22 @@ describe('common 被 <kbd> 拆开的搜索提示（引擎整句匹配，按 kbd 
     expect(tip.textContent).toBe('提示：按 @ 搜索存储库')
     expect(tip.querySelector('kbd')?.textContent).toBe('@')
   })
+
+  it('新版命令面板的 Type 提示和 Pages 结果组标题仅在对应控件内翻译', () => {
+    const body = start(
+      '<div data-testid="command-palette-tip"><span><strong>Tip:</strong> Type <kbd>@</kbd> to search repositories</span>' +
+        '<span class="HelpHint">Type <kbd>?</kbd> for help and tips</span></div>' +
+        '<div data-testid="command-palette-results"><div role="group" aria-labelledby="palette/group/pages/label">' +
+        '<div id="palette/group/pages/label">Pages</div><div>GitHub Pages</div></div></div>' +
+        '<span id="outside-type">Type</span><span id="outside-pages">Pages</span>'
+    )
+    expect(body.querySelector('[data-testid="command-palette-tip"] span')?.textContent).toBe('提示：按 @ 搜索存储库')
+    expect(body.querySelector('.HelpHint')?.textContent).toBe('按 ? 查看帮助和提示')
+    expect(body.querySelector('#palette\\/group\\/pages\\/label')?.textContent).toBe('页面')
+    expect(body.querySelector('[role="group"] div:nth-child(2)')?.textContent).toBe('GitHub 页面')
+    expect(body.querySelector('#outside-type')?.textContent).toBe('Type')
+    expect(body.querySelector('#outside-pages')?.textContent).toBe('Pages')
+  })
 })
 
 describe('common 旧版命令面板（catalyst 实现，被 <strong> 拆开的标题）', () => {

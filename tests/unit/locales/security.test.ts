@@ -502,8 +502,24 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   { hits: [['Step 2', '步骤 2']], misses: ['Step two'] },
   // 工具状态页的配置与诊断计数
   { hits: [['Warnings detected in 1 configuration.', '1 个配置中检测到警告。']], misses: ['Warnings detected in one configuration.'] },
+  {
+    hits: [
+      ['1 warning', '1 条警告'],
+      ['2 warnings', '2 条警告']
+    ],
+    misses: ['many warnings']
+  },
   { hits: [['1 warning and 3 suggestions', '1 条警告和 3 条建议']], misses: ['one warning and 3 suggestions'] },
   { hits: [['2 more', '另外 2 项']], misses: ['many more'] },
+  {
+    hits: [
+      [
+        'A parse error occurred while processing src/i18n/write_trans_temp.py, and as a result this file could not be analyzed. Check the syntax of the file using the python -m py_compile command and correct any invalid syntax.',
+        '处理 src/i18n/write_trans_temp.py 时发生解析错误，因此无法分析此文件。请使用 python -m py_compile 命令检查文件语法并更正无效语法。'
+      ]
+    ],
+    misses: ['A parse error occurred while processing src/i18n/write_trans_temp.py.']
+  },
   {
     hits: [
       [

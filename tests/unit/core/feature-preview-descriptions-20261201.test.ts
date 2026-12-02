@@ -78,7 +78,7 @@ const FEATURES = [
 type Feature = (typeof FEATURES)[number]
 const SOURCE = FEATURES[0].sources[0]
 
-function panel(feature: Feature, body?: string): string {
+function panel(feature: Feature, body?: string, controls = ''): string {
   const tab = '_r_1g_-tab-' + feature.id
   const id = '_r_1g_-panel-' + feature.id
   return (
@@ -98,7 +98,9 @@ function panel(feature: Feature, body?: string): string {
     feature.title +
     '</h1><div class="markdown-body" id="description">' +
     (body ?? feature.sources.map((source, i) => '<p id="source-' + i + '">' + source + '</p>').join('')) +
-    '</div></div>'
+    '</div>' +
+    controls +
+    '</div>'
   )
 }
 
@@ -111,8 +113,8 @@ function dialog(content: string): string {
 }
 
 describe.each([
-  { language: '简体', bundle: zhCN, macOS: 'macOS：', other: '其他系统：' },
-  { language: '繁体', bundle: zhTW, macOS: 'macOS：', other: '其他系統：' }
+  { language: '简体', bundle: zhCN, macOS: 'macOS：', other: '其他系统：', on: '开', off: '关' },
+  { language: '繁体', bundle: zhTW, macOS: 'macOS：', other: '其他系統：', on: '開', off: '關' }
 ])('功能预览原生说明重新进入（$language）', locale => {
   const matcher = createMatcher(locale.bundle)
   let translator: Translator | undefined
@@ -147,6 +149,45 @@ describe.each([
     expect($('#description')).toBe(description)
     expect([...description.children]).toEqual(paragraphs)
     feature.sources.forEach((source, i) => expect($('#source-' + i).textContent).toBe(source))
+  })
+
+  it.each([
+    '/dashboard',
+    '/projects',
+    '/setube/stackprism',
+    '/setube/stackprism/security/code-scanning/tools/CodeQL/status/configurations/automatic'
+  ])('功能预览开关在 %s 统一显示开 / 关，不受当前页面同形词影响', route => {
+    const controls =
+      '<div role="radiogroup" id="preview-state"><button role="radio" aria-checked="true"><span id="preview-on">On</span></button>' +
+      '<button role="radio" aria-checked="false"><span id="preview-off">Off</span></button></div>'
+    const t = start(dialog(panel(FEATURES[0], undefined, controls)), route)
+    expect($('#preview-on').textContent).toBe(locale.on)
+    expect($('#preview-off').textContent).toBe(locale.off)
+    t.stop()
+    expect($('#preview-on').textContent).toBe('On')
+    expect($('#preview-off').textContent).toBe('Off')
+  })
+
+  it('不翻译功能预览面板以外的成对开关', () => {
+    const controls =
+      '<div role="radiogroup" id="outside-state"><button role="radio"><span id="outside-on">On</span></button>' +
+      '<button role="radio"><span id="outside-off">Off</span></button></div>'
+    const t = start(
+      dialog(panel(FEATURES[0]) + controls),
+      '/setube/stackprism/security/code-scanning/tools/CodeQL/status/configurations/automatic'
+    )
+    // 面板外仍按当前页面词典处理；安全页中的 On 是“位于”，不应套用功能预览开关译文。
+    expect($('#outside-on').textContent).toBe(locale.language === '简体' ? '位于' : '位於')
+    expect($('#outside-off').textContent).toBe('Off')
+    t.stop()
+  })
+
+  it('安全页面上的 On branch 仍按分支语境翻译', () => {
+    const route = '/setube/stackprism/security/code-scanning/25'
+    const t = start(dialog(panel(FEATURES[0], '<p id="branch-phrase">On branch</p>')), route)
+    expect($('#branch-phrase').textContent).toBe(locale.language === '简体' ? '位于分支' : '位於分支')
+    t.stop()
+    expect($('#branch-phrase').textContent).toBe('On branch')
   })
 
   it('命令面板真实快捷键 li 分段翻译前缀和连接词，保留代码按键和节点身份', () => {

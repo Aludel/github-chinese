@@ -420,9 +420,17 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     ],
     misses: ['PRs merged · many opened']
   },
+  { hits: [['PR merged · 1', '已合并的 PR · 1']], misses: ['PR merged · many'] },
   { hits: [['PRs merged: 11', '已合并的 PR：11']], misses: ['PRs merged: many'] },
   { hits: [['Median time to merge: 1.97 days', '合并耗时中位数：1.97天']], misses: ['Median time to merge: unknown'] },
-  { hits: [['1.97 days', '1.97天']], misses: ['many days'] }
+  { hits: [['1.97 days', '1.97天']], misses: ['many days'] },
+  {
+    hits: [
+      ['0 anonymous visits', '0 次匿名访问'],
+      ['4 logged in visits', '4 次已登录访问']
+    ],
+    misses: ['many anonymous visits', '4 logged in visits yesterday']
+  }
 ]
 
 const HITS = REGEXP_CASES.flatMap(item => item.hits)

@@ -39,6 +39,10 @@ export default {
     'Deprecating redirect URI fragments for OAuth and GitHub Apps': '淘汰 OAuth 與 GitHub 應用程式的重新導向 URI 片段',
     'Automation and more in GitHub Copilot for JetBrains': '適用於 JetBrains 的 GitHub Copilot 新增自動化等功能',
     'GitHub Code Quality enablement and disablement fixes': 'GitHub 程式碼品質啟用與停用問題修正',
+    'Per-model token breakdown in the AI usage REST API': 'AI 使用量 REST API 中新增依模型分類的權杖明細',
+    'Billing usage report API limited to the past 24 months': '帳單使用量報告 API 現在僅支援查詢過去 24 個月',
+    'Usage reports now include a user ID column': '使用量報告現已包含使用者 ID 欄',
+    'pull_request_target enforcement begins December 2': 'pull_request_target 強制執行將於 12 月 2 日開始',
     // 仪表板上下文切换
     'Switch dashboard context': '切換儀表板帳號',
     // 新版首页侧栏：上下文区域的读屏名称（切换菜单、常用存储库图标的读屏名称见 scoped）

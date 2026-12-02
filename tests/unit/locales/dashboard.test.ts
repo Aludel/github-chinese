@@ -522,6 +522,32 @@ describe('dashboard 静态词条', () => {
     expect(translateFull(input)).toBe(expected)
   })
 
+  it('翻译仪表板的最新 GitHub 更新标题，支持简繁体', () => {
+    const tw = createMatcher(zhTW)
+    const cases = [
+      [
+        'Per-model token breakdown in the AI usage REST API',
+        'AI 使用情况 REST API 中新增按模型分类的令牌明细',
+        'AI 使用量 REST API 中新增依模型分類的權杖明細'
+      ],
+      [
+        'Billing usage report API limited to the past 24 months',
+        '账单用量报告 API 现在仅支持查询过去 24 个月',
+        '帳單使用量報告 API 現在僅支援查詢過去 24 個月'
+      ],
+      ['Usage reports now include a user ID column', '用量报告现已包含用户 ID 列', '使用量報告現已包含使用者 ID 欄'],
+      [
+        'pull_request_target enforcement begins December 2',
+        'pull_request_target 强制执行将于 12 月 2 日开始',
+        'pull_request_target 強制執行將於 12 月 2 日開始'
+      ]
+    ] as const
+    for (const [source, cn, hant] of cases) {
+      expect(translateFull(source)).toBe(cn)
+      expect(tw.translate(source, ['common', 'dashboard'])).toBe(hant)
+    }
+  })
+
   it('动态筛选对话框的事件类型 Sponsors 由 common 的全局词条翻译，不收 scoped 副本', () => {
     expect(dashboard.static?.Sponsors).toBeUndefined()
     expect(dashboard.scoped?.Sponsors).toBeUndefined()
