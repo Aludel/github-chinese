@@ -53,7 +53,7 @@
 
 ## 提交前检查
 
-与[发布工作流](.github/workflows/release.yml)的检查相同：
+与[检查工作流](.github/workflows/ci.yml)及[发布工作流](.github/workflows/release.yml)的检查相同：
 
 ```bash
 bun run lint

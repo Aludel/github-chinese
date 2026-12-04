@@ -33,10 +33,7 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   // 存档横幅（原文两句，译文两句；原文有 repository、repo 两种写法）
   {
     hits: [
-      [
-        'This repo was archived by the owner on Sep 3, 2024. It is now read-only.',
-        '此存储库已由所有者于 2024年9月3日存档。现为只读。'
-      ],
+      ['This repo was archived by the owner on Sep 3, 2024. It is now read-only.', '此存储库已由所有者于 2024年9月3日存档。现为只读。'],
       [
         'This repository was archived by the owner on Mar 3, 2023. It is now read-only.',
         '此存储库已由所有者于 2023年3月3日存档。现为只读。'

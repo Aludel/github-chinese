@@ -66,20 +66,14 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     hits: [
       ['LICENSE content, created by octocat on 02:10AM today.', 'LICENSE 的内容，由 octocat 于今天 02:10 创建。'],
       ['CLAUDE.md content, created by monalisa on 04:55PM yesterday.', 'CLAUDE.md 的内容，由 monalisa 于昨天 16:55 创建。'],
-      [
-        'Dockerfile content, created by hubot on 02:30PM on June 25, 2019.',
-        'Dockerfile 的内容，由 hubot 于 2019年6月25日 14:30 创建。'
-      ],
+      ['Dockerfile content, created by hubot on 02:30PM on June 25, 2019.', 'Dockerfile 的内容，由 hubot 于 2019年6月25日 14:30 创建。'],
       [
         'data.json content, created by octocat on 12:46AM on August 12, 2022.',
         'data.json 的内容，由 octocat 于 2022年8月12日 00:46 创建。'
       ],
       ['notes.md content, created by monalisa on 12:56PM on January 13.', 'notes.md 的内容，由 monalisa 于 1月13日 12:56 创建。'],
       // 日在月前、无日的写法：on 前缀由 translateTime 去掉
-      [
-        'README.md content, created by octocat on 09:05AM on 25 June 2019.',
-        'README.md 的内容，由 octocat 于 2019年6月25日 09:05 创建。'
-      ],
+      ['README.md content, created by octocat on 09:05AM on 25 June 2019.', 'README.md 的内容，由 octocat 于 2019年6月25日 09:05 创建。'],
       ['hello.rb content, created by octocat on 11:30PM on June 2019.', 'hello.rb 的内容，由 octocat 于 2019年6月 23:30 创建。']
     ],
     misses: ['LICENSE content, created by octocat.', 'LICENSE content, created by octocat on 02:10AM last week.']
