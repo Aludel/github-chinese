@@ -78,10 +78,12 @@ function pick(settings: Partial<Settings>, keys: readonly (keyof Settings)[]): P
   return Object.fromEntries(keys.filter(key => Object.hasOwn(settings, key)).map(key => [key, settings[key]]))
 }
 
-/** 文件中的设置：逐项校验（同读取存储），只取文件中有的项；类型不符的项用默认值。路径列表去掉格式错误、重复的路径 */
+/** 文件中的设置：逐项校验（同读取存储），只取文件中有的项（含旧版设置换算出的项）；类型不符的项用默认值。路径列表去掉格式错误、重复的路径 */
 function sanitizeSettingsPart(raw: Record<string, unknown>): Partial<Settings> {
   const merged = mergeSettings(raw)
   const present = new Set(SETTING_KEYS.filter(key => Object.hasOwn(raw, key)))
+  if (Object.hasOwn(raw, 'freshnessDays') || Object.hasOwn(raw, 'freshnessColors')) present.add('freshnessRanges')
+  if (raw.accelerateSource === 'auto') present.add('failover')
   if (ACCELERATE_SOURCE_KEYS.some(key => present.has(key))) for (const key of ACCELERATE_SOURCE_KEYS) present.add(key)
   const part = pick(merged, [...present])
   const paths = PATH_KEYS.flatMap(key => {

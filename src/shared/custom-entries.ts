@@ -29,9 +29,20 @@ function normalizeEntries(entries: CustomEntries): CustomEntries {
   )
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 备份文件（format 为 github-chinese-backup）只取其中的 customEntries，不把文件头、个人访问令牌等顶层字符串当作词条 */
+function unwrapBackupEntries(parsed: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (parsed.format !== 'github-chinese-backup') return parsed
+  if (typeof parsed.version !== 'number' || parsed.version > 1) return undefined
+  return isRecord(parsed.customEntries) ? parsed.customEntries : undefined
+}
+
 /**
- * 解析导入的 JSON（{ 原文: 译文 }）。
- * 不是对象，或有键但无一有效时返回 undefined；无效项丢弃。
+ * 解析导入的 JSON（{ 原文: 译文 }，或含 customEntries 的设置备份文件）。
+ * 不是对象，备份中没有 customEntries，或有键但无一有效时返回 undefined；无效项丢弃。
  */
 export function parseCustomEntriesJson(text: string): CustomEntries | undefined {
   let parsed: unknown
@@ -40,9 +51,11 @@ export function parseCustomEntriesJson(text: string): CustomEntries | undefined 
   } catch {
     return undefined
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
-  const entries = normalizeEntries(sanitizeCustomEntries(parsed))
-  if (Object.keys(entries).length === 0 && Object.keys(parsed).length > 0) return undefined
+  if (!isRecord(parsed)) return undefined
+  const raw = unwrapBackupEntries(parsed)
+  if (!raw) return undefined
+  const entries = normalizeEntries(sanitizeCustomEntries(raw))
+  if (Object.keys(entries).length === 0 && Object.keys(raw).length > 0) return undefined
   return entries
 }
 

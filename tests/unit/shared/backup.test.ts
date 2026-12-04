@@ -74,6 +74,18 @@ describe('设置备份', () => {
       ])
     })
 
+    it('旧版设置字段（freshnessDays、freshnessColors、accelerateSource: auto）：换算后的新字段保留', () => {
+      const legacyFreshness = parseBackup(
+        file({ settings: { freshnessDays: { fresh: 7, recent: 90 }, freshnessColors: { recent: { light: '', dark: '#d29922' } } } })
+      )
+      expect(legacyFreshness?.settings?.freshnessRanges?.ranges.map(range => [range.days, range.text.dark])).toEqual([
+        [7, ''],
+        [90, '#d29922']
+      ])
+      expect(parseBackup(file({ settings: { accelerateSource: 'auto' } }))?.settings).toEqual({ failover: true })
+      expect(parseBackup(file({ settings: { accelerateSource: 'gh-proxy-hk' } }))?.settings).toEqual({})
+    })
+
     it('排除路径、自定义页面：去掉格式错误、重复的路径', () => {
       const paths = [' /settings ', 'settings', '/settings', '/*/*/wiki', 3]
       expect(
