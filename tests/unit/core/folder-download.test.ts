@@ -731,4 +731,35 @@ describe('createFolderDownload：下载', () => {
     expect(document.querySelector(`[${TASKS_ATTRIBUTE}]`)).toBeNull()
     expect(save).not.toHaveBeenCalled()
   })
+
+  it('Turbo 快照恢复带回旧按钮节点：替换成当前按钮而不叠加，关闭开关后同样移除残留按钮', async () => {
+    header()
+    start()
+    const snapshot = document.body.innerHTML
+    history.replaceState(null, '', '/vuejs/core/issues')
+    document.body.innerHTML = '<main>Issues</main>'
+    folders!.refresh()
+    expect(folderButtons()).toHaveLength(0)
+
+    history.replaceState(null, '', '/vuejs/core/tree/main/packages')
+    document.body.innerHTML = snapshot
+    await flush()
+    expect(folderButtons()).toHaveLength(2)
+
+    settings = { ...settings, folderDownload: false }
+    document.body.innerHTML = snapshot
+    folders!.refresh()
+    expect(folderButtons()).toHaveLength(0)
+  })
+
+  it('新实例接管页面后，旧实例让出控制权且不移除新实例的按钮', async () => {
+    header()
+    const first = start()
+    const second = createFolderDownload(document, { settings: () => settings, health, label, fetch: fetcher, save })
+    folders = second
+    expect(folderButtons()).toHaveLength(2)
+    first.refresh()
+    first.stop()
+    expect(folderButtons()).toHaveLength(2)
+  })
 })

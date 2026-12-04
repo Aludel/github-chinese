@@ -64,10 +64,21 @@ export function createByteBudget(limit = MAX_TOTAL_BYTES): ByteBudget {
 /** 目录页：/<所有者>/<存储库>/tree/<引用>[/<路径>] */
 const TREE_PATH_RE = /^\/([^/]+)\/([^/]+)\/tree\/[^/]/
 
-/** 目录页的所有者、存储库；不是目录页时为 undefined */
+function tryDecode(segment: string): string | undefined {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return undefined
+  }
+}
+
+/** 目录页的所有者、存储库；不是目录页或百分号编码无效时为 undefined */
 export function treePage(pathname: string): { readonly owner: string; readonly repo: string } | undefined {
   const match = TREE_PATH_RE.exec(pathname)
-  return match ? { owner: decodeURIComponent(match[1]!), repo: decodeURIComponent(match[2]!) } : undefined
+  if (!match) return undefined
+  const owner = tryDecode(match[1]!)
+  const repo = tryDecode(match[2]!)
+  return owner !== undefined && repo !== undefined ? { owner, repo } : undefined
 }
 
 /** 路径的每一段分别编码 */

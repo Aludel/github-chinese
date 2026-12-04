@@ -54,7 +54,15 @@ describe('treePage', () => {
     expect(treePage('/octocat/hello%20world/tree/v1.0')).toEqual({ owner: 'octocat', repo: 'hello world' })
   })
 
-  it.each(['/vuejs/core', '/vuejs/core/tree/', '/vuejs/core/blob/main/README.md', '/vuejs/tree/main', '/'])('%s → 不是目录页', pathname => {
+  it.each([
+    '/vuejs/core',
+    '/vuejs/core/tree/',
+    '/vuejs/core/blob/main/README.md',
+    '/vuejs/tree/main',
+    '/%E0%A4%A/core/tree/main',
+    '/vuejs/%E0%A4%A/tree/main',
+    '/'
+  ])('%s → 不是目录页', pathname => {
     expect(treePage(pathname)).toBeUndefined()
   })
 })

@@ -512,6 +512,7 @@ export default defineContentScript({
       if (!ctx.isValid) return
       controller.checkLocation()
       layoutFix.refresh()
+      folders.refresh()
       purifier.refresh()
       autoLoader.refresh()
       readme.refresh()

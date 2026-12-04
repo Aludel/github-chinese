@@ -25,6 +25,7 @@ import {
   type FolderInfo
 } from './folder-files'
 import { createIcon } from './icons'
+import { createInstanceId } from './instance-mark'
 import { isPrivatePage } from './private-page'
 import { createZip, validateZipEntryNames } from './zip'
 
@@ -59,6 +60,7 @@ export const MENU_ATTRIBUTE = 'data-gcn-folder'
 export const MENU_ITEM_ATTRIBUTE = 'data-gcn-folder-item'
 export const TASKS_ATTRIBUTE = 'data-gcn-tasks'
 export const TASK_ATTRIBUTE = 'data-gcn-task'
+const OWNER_ATTRIBUTE = 'data-gcn-folder-owner'
 /** 完成后进度保留多久 */
 export const DONE_VISIBLE_MS = 3000
 /** 经加速源取回时同时进行的请求数（公益服务，比直连少） */
@@ -318,6 +320,15 @@ export function createFolderDownload(doc: Document, deps: FolderDownloadDeps): F
   let healthPending = false
   /** 探测失败：本轮设置下不再等，按不探测处理 */
   let healthFailed = false
+  /** 本次运行的标记：新的实例启动后旧实例让出控制权，不来回增删 */
+  const owner = createInstanceId()
+  doc.documentElement.setAttribute(OWNER_ATTRIBUTE, owner)
+
+  function superseded(): boolean {
+    const current = doc.documentElement.getAttribute(OWNER_ATTRIBUTE)
+    if (current === null) doc.documentElement.setAttribute(OWNER_ATTRIBUTE, owner)
+    return current !== null && current !== owner
+  }
 
   function isEnabled(): boolean {
     const settings = deps.settings()
@@ -569,13 +580,30 @@ export function createFolderDownload(doc: Document, deps: FolderDownloadDeps): F
     buttons.clear()
   }
 
+  /** 不归本次运行管理的按钮与菜单（Turbo 缓存快照恢复带回的旧节点等）：移除，随后按目标重新添加 */
+  function pruneStale(): void {
+    const tracked = new Set(Array.from(buttons.values(), item => item.wrap))
+    for (const element of doc.querySelectorAll(`[${MENU_ATTRIBUTE}="wrap"]`)) {
+      if (!tracked.has(element as HTMLElement)) element.remove()
+    }
+    for (const element of doc.querySelectorAll(`[${MENU_ATTRIBUTE}="menu"]`)) {
+      if (element !== menuState?.menu) element.remove()
+    }
+  }
+
   function scan(): void {
     scheduled = false
-    const anchors = isEnabled() && treePage(doc.location.pathname) ? [...doc.querySelectorAll(ANCHOR_SELECTOR)] : []
-    if (anchors.length === 0) {
-      removeButtons()
+    if (superseded()) {
+      observer.disconnect()
       return
     }
+    const anchors = !stopped && isEnabled() && treePage(doc.location.pathname) ? [...doc.querySelectorAll(ANCHOR_SELECTOR)] : []
+    if (anchors.length === 0) {
+      removeButtons()
+      pruneStale()
+      return
+    }
+    pruneStale()
     const list = choices()
     const hasMenu = list.length > 1
     const title = deps.label('downloadFolder')
@@ -770,9 +798,12 @@ export function createFolderDownload(doc: Document, deps: FolderDownloadDeps): F
       observer.disconnect()
       for (const controller of tasks) controller.abort()
       tasks.clear()
+      if (superseded()) return
       removeButtons()
+      pruneStale()
       doc.querySelector(`[${TASKS_ATTRIBUTE}]`)?.remove()
       doc.getElementById(STYLE_ID)?.remove()
+      doc.documentElement.removeAttribute(OWNER_ATTRIBUTE)
     }
   }
 }
