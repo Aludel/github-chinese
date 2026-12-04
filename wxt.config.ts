@@ -30,6 +30,7 @@ export const OPTIONAL_ORIGINS = ['*://*/*']
 /** 源码包（AMO 审核用）收入的路径，也是构建标识的计算范围 */
 export const SOURCES = [
   'src',
+  'assets',
   'public',
   'scripts',
   'docs',
