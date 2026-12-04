@@ -141,6 +141,7 @@ describe.skipIf(!App)('设置页组件', () => {
         '创建令牌',
         '隐私',
         '范围',
+        '范围',
         '时段范围',
         '文字颜色',
         '背景颜色',
@@ -172,7 +173,7 @@ describe.skipIf(!App)('设置页组件', () => {
       expect(section(wrapper, '关于').element.closest('[role="tabpanel"]')).toBeNull()
       const main = wrapper.get('main').element
       expect(main.firstElementChild?.contains(wrapper.get('[role="tablist"]').element)).toBe(true)
-      // 开关只有汉化、汉化付款表单、加速的三个与各分类的自动隐藏、净化搜索，以及自动加载、下载次数、新标签页打开与中英对照及其范围、更新时间着色及其背景色、自动检查更新（图片预览、下载文件夹只在弹出页）
+      // 开关只有汉化、汉化付款表单、加速的三个与各分类的自动隐藏、净化搜索，以及自动加载、下载次数、新标签页打开与中英对照及其范围、更新时间着色及其范围与背景色、自动检查更新（图片预览、下载文件夹只在弹出页）
       expect(wrapper.findAll('.ui-switch-label').map(item => item.text())).toEqual([
         '汉化',
         '汉化付款表单',
@@ -206,6 +207,8 @@ describe.skipIf(!App)('设置页组件', () => {
         '个人与组织主页',
         '探索',
         '更新时间着色',
+        '文件列表与最近提交',
+        '搜索结果',
         '启用',
         '中英对照',
         '存储库（代码、操作、发行版等）',
@@ -341,6 +344,7 @@ describe.skipIf(!App)('设置页组件', () => {
           'Create a token',
           'Privacy',
           'Scope',
+          'Scope',
           'Date ranges',
           'Text colors',
           'Background colors',
@@ -365,6 +369,7 @@ describe.skipIf(!App)('设置页组件', () => {
           '個人存取權杖',
           '建立權杖',
           '隱私權',
+          '範圍',
           '範圍',
           '時段範圍',
           '文字顏色',
