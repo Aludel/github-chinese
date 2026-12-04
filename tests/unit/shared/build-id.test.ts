@@ -33,10 +33,13 @@ describe('构建标识（wxt.config.ts）', () => {
     expect(excludedFromSources(path)).toBe(true)
   })
 
-  it.each(['src/entrypoints/content.ts', 'public/_locales/en/messages.json', 'src/core/latest.ts', 'LICENSE'])('收入：%s', async path => {
-    const { excludedFromSources } = await loadConfig()
-    expect(excludedFromSources(path)).toBe(false)
-  })
+  it.each(['src/entrypoints/content.ts', 'assets/qq.webp', 'public/_locales/en/messages.json', 'src/core/latest.ts', 'LICENSE'])(
+    '收入：%s',
+    async path => {
+      const { excludedFromSources } = await loadConfig()
+      expect(excludedFromSources(path)).toBe(false)
+    }
+  )
 
   it('按路径排序，逐个写入「路径 + \\0 + 原始字节 + \\0」，sha256 取前 12 位', async () => {
     const { computeBuildId } = await loadConfig()
@@ -68,9 +71,11 @@ describe('构建标识（wxt.config.ts）', () => {
     }
   })
 
-  it('源码包与构建标识用同一份路径列表', async () => {
-    const { default: config, SOURCES } = await loadConfig()
+  it('源码包与构建标识用同一份路径列表，且收入组件引用的 assets 目录', async () => {
+    const { default: config, SOURCES, computeBuildId } = await loadConfig()
     expect(config.zip?.includeSources).toBe(SOURCES)
+    expect(SOURCES).toContain('assets')
+    expect(computeBuildId(['public', 'assets'])).not.toBe(computeBuildId(['public']))
   })
 
   it('GCN_BUILD_ID 可覆盖；同一次构建的各步骤共用第一次的结果', async () => {
