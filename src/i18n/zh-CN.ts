@@ -240,6 +240,8 @@ const zhCN = {
   chineseReadme: '中文版\u200b自述',
   chineseReadmeHelp: '显示存储库自带的中文版自述文件（如 README.zh-CN.md）。不翻译原文。',
   freshness: '更新时间着色',
+  freshnessRepository: '文件列表与最近提交',
+  freshnessSearch: '搜索结果',
   freshnessRange: '时段范围',
   freshnessDays: '天数',
   freshnessDaysUnit: '天内',

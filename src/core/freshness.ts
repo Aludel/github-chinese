@@ -1,6 +1,6 @@
 /**
- * 更新时间着色：存储库文件列表（首页、目录页）各项的最近提交时间，以及最近一次提交的时间（文件列表上方、文件页），
- * 按距今远近改文字颜色，可加背景色。时段（「N 天内」与「更早」）及各时段的颜色可在设置页改（见 shared/freshness）：
+ * 更新时间着色：存储库文件列表（首页、目录页）各项的最近提交时间、最近一次提交的时间（文件列表上方、文件页），以及搜索结果中的更新时间，
+ * 按距今远近改文字颜色，可加背景色。范围、时段（「N 天内」与「更早」）及各时段的颜色可在设置页改（见 shared/freshness）：
  * 默认按时段先后用 GitHub 主题的成功色、提示色、严重色等，更早的不变；背景色默认为同色调的柔和底色。
  * 只改颜色，不改文字；时间取自 <relative-time> 的 datetime。
  * 思路参考 GitHub-Freshness（rational-stars），不搬运代码
@@ -8,6 +8,8 @@
 import {
   cssSupports,
   DEFAULT_FRESHNESS_RANGES,
+  DEFAULT_FRESHNESS_SCOPES,
+  FRESHNESS_SCOPES,
   isGradient,
   isValidColor,
   toneOf,
@@ -15,14 +17,16 @@ import {
   type FreshnessKey,
   type FreshnessPaint,
   type FreshnessRanges,
+  type FreshnessScope,
   type FreshnessTone,
   type ThemedColor
 } from '../shared/freshness'
 
-/** 着色的设置：时段与颜色、是否加背景色 */
+/** 着色的设置：时段与颜色、是否加背景色、生效范围 */
 export interface FreshnessConfig {
   readonly ranges: FreshnessRanges
   readonly background: boolean
+  readonly scopes?: readonly FreshnessScope[]
 }
 
 export interface FreshnessDeps {
@@ -46,13 +50,20 @@ export const FRESHNESS_ATTRIBUTE = 'data-gcn-freshness'
 
 const STYLE_ID = 'gcn-freshness-style'
 const DAY_MS = 24 * 60 * 60 * 1000
-const DEFAULT_CONFIG: FreshnessConfig = { ranges: DEFAULT_FRESHNESS_RANGES, background: false }
-/** 文件列表各项的时间；最近一次提交的时间（窄屏、宽屏各一处） */
-const TIME_SELECTOR = [
-  '.react-directory-commit-age relative-time',
-  '[data-testid="latest-commit"] relative-time',
-  '[data-testid="latest-commit-details"] relative-time'
-].join(', ')
+const DEFAULT_CONFIG: FreshnessConfig = {
+  ranges: DEFAULT_FRESHNESS_RANGES,
+  background: false,
+  scopes: DEFAULT_FRESHNESS_SCOPES
+}
+/** 各范围的时间元素：文件列表与最近提交（窄屏、宽屏各一处）；搜索结果列表 */
+const SCOPE_SELECTORS: Readonly<Record<FreshnessScope, string>> = {
+  repository: [
+    '.react-directory-commit-age relative-time',
+    '[data-testid="latest-commit"] relative-time',
+    '[data-testid="latest-commit-details"] relative-time'
+  ].join(', '),
+  search: '[data-testid="results-list"] relative-time, .codesearch-results relative-time'
+}
 
 /**
  * 默认文字色：主题的各色调（旧版主题的变量名、默认主题的值兜底）；更早的不变。
@@ -217,13 +228,22 @@ export function createFreshness(doc: Document, deps: FreshnessDeps): FreshnessMa
   function scan(): void {
     scheduled = false
     if (stopped) return
-    if (!deps.active()) {
+    const current = config()
+    const scopes = current.scopes ?? DEFAULT_FRESHNESS_SCOPES
+    const selector = FRESHNESS_SCOPES.filter(scope => scopes.includes(scope))
+      .map(scope => SCOPE_SELECTORS[scope])
+      .join(', ')
+    const times = deps.active() && selector !== '' ? doc.querySelectorAll(selector) : []
+    if (times.length === 0) {
       removeAll()
       return
     }
-    const times = doc.querySelectorAll(TIME_SELECTOR)
-    if (times.length === 0) return
-    const current = config()
+    const activeTimes = new Set<Element>(times)
+    if (marked) {
+      for (const element of doc.querySelectorAll(`[${FRESHNESS_ATTRIBUTE}]`)) {
+        if (!activeTimes.has(element)) element.removeAttribute(FRESHNESS_ATTRIBUTE)
+      }
+    }
     ensureStyle(current)
     marked = true
     const at = now()

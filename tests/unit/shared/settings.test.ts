@@ -293,10 +293,16 @@ describe('中文版自述', () => {
 })
 
 describe('更新时间着色', () => {
-  it('默认关闭；保留布尔值，其余用默认值', () => {
+  it('默认关闭，范围默认全部；保留布尔值与合法范围，其余用默认值', () => {
     expect(DEFAULT_SETTINGS.freshness).toBe(false)
-    expect(mergeSettings({ freshness: true })).toEqual({ ...DEFAULT_SETTINGS, freshness: true })
-    expect(mergeSettings({ freshness: 1 }).freshness).toBe(false)
+    expect(DEFAULT_SETTINGS.freshnessScopes).toEqual(['repository', 'search'])
+    expect(mergeSettings({ freshness: true, freshnessScopes: ['search', 'unknown'] })).toEqual({
+      ...DEFAULT_SETTINGS,
+      freshness: true,
+      freshnessScopes: ['search']
+    })
+    expect(mergeSettings({ freshness: 1, freshnessScopes: 'search' })).toEqual(DEFAULT_SETTINGS)
+    expect(mergeSettings({ freshnessScopes: [] }).freshnessScopes).toEqual([])
   })
 
   it('时段：默认 30、365 天，颜色都为空，不加背景色；存储值逐项校验（见 shared/freshness）', () => {

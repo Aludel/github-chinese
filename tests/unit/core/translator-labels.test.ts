@@ -8,7 +8,7 @@ import type { LocaleBundle, PageKey } from '../../../src/core/types'
 import { zhCN } from '../../../src/locales/zh-CN/index'
 import { zhTW } from '../../../src/locales/zh-TW/index'
 import { DEFAULT_AUTO_LOAD_SCOPES } from '../../../src/shared/auto-load'
-import { DEFAULT_FRESHNESS_RANGES } from '../../../src/shared/freshness'
+import { DEFAULT_FRESHNESS_RANGES, DEFAULT_FRESHNESS_SCOPES } from '../../../src/shared/freshness'
 import type { Settings } from '../../../src/shared/settings'
 import { $, settle } from './helpers'
 
@@ -657,6 +657,7 @@ describe('停用、换词典、切换语言、排除页面', () => {
       newTabPaths: [],
       chineseReadme: false,
       freshness: false,
+      freshnessScopes: DEFAULT_FRESHNESS_SCOPES,
       freshnessRanges: DEFAULT_FRESHNESS_RANGES,
       freshnessBackground: false,
       updateCheck: true,
