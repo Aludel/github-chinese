@@ -21,6 +21,7 @@ import {
   type FreshnessTone,
   type ThemedColor
 } from '../shared/freshness'
+import { pageSite } from './page'
 
 /** 着色的设置：时段与颜色、是否加背景色、生效范围 */
 export interface FreshnessConfig {
@@ -32,14 +33,14 @@ export interface FreshnessConfig {
 export interface FreshnessDeps {
   /** 是否开启（总开关与本功能的开关） */
   readonly active: () => boolean
-  /** 时段与颜色；不给时用默认 */
+  /** 时段、颜色与生效范围；不给时用默认 */
   readonly config?: () => FreshnessConfig
   /** 当前时间（毫秒时间戳）；不给时用 Date.now */
   readonly now?: () => number
 }
 
 export interface FreshnessMarker {
-  /** 设置变化后：关闭时移除，开启时补上，时段、颜色变了时重新标记、换样式 */
+  /** 设置或页面变化后：关闭时移除，开启时补上，范围、时段、颜色变了时重新标记、换样式 */
   refresh(): void
   /** 停止：移除颜色，不再处理 */
   stop(): void
@@ -50,12 +51,14 @@ export const FRESHNESS_ATTRIBUTE = 'data-gcn-freshness'
 
 const STYLE_ID = 'gcn-freshness-style'
 const DAY_MS = 24 * 60 * 60 * 1000
+/** 搜索结果页：github.com 与企业版主站（见 pageSite）的 /search */
+const SEARCH_PATH = '/search'
 const DEFAULT_CONFIG: FreshnessConfig = {
   ranges: DEFAULT_FRESHNESS_RANGES,
   background: false,
   scopes: DEFAULT_FRESHNESS_SCOPES
 }
-/** 各范围的时间元素：文件列表与最近提交（窄屏、宽屏各一处）；搜索结果列表 */
+/** 各范围的时间元素：文件列表与最近提交（窄屏、宽屏各一处）；搜索结果列表（React 与旧版/企业版列表） */
 const SCOPE_SELECTORS: Readonly<Record<FreshnessScope, string>> = {
   repository: [
     '.react-directory-commit-age relative-time',
@@ -63,6 +66,17 @@ const SCOPE_SELECTORS: Readonly<Record<FreshnessScope, string>> = {
     '[data-testid="latest-commit-details"] relative-time'
   ].join(', '),
   search: '[data-testid="results-list"] relative-time, .codesearch-results relative-time'
+}
+
+function isSearchPage(doc: Document): boolean {
+  const location = doc.defaultView?.location
+  return location !== undefined && pageSite(location).kind === 'github' && location.pathname === SEARCH_PATH
+}
+
+function selectorFor(doc: Document, scopes: readonly FreshnessScope[]): string {
+  return FRESHNESS_SCOPES.filter(scope => scopes.includes(scope) && (scope !== 'search' || isSearchPage(doc)))
+    .map(scope => SCOPE_SELECTORS[scope])
+    .join(', ')
 }
 
 /**
@@ -192,6 +206,7 @@ export function createFreshness(doc: Document, deps: FreshnessDeps): FreshnessMa
   const config = deps.config ?? (() => DEFAULT_CONFIG)
   /** 页面上有没有加过：没有时关闭状态下的变动不用查找移除 */
   let marked = false
+  const markedElements = new Set<Element>()
   let scheduled = false
   let stopped = false
 
@@ -211,44 +226,57 @@ export function createFreshness(doc: Document, deps: FreshnessDeps): FreshnessMa
   function removeAll(): void {
     if (!marked) return
     marked = false
-    for (const element of doc.querySelectorAll(`[${FRESHNESS_ATTRIBUTE}]`)) element.removeAttribute(FRESHNESS_ATTRIBUTE)
+    for (const element of markedElements) element.removeAttribute(FRESHNESS_ATTRIBUTE)
+    markedElements.clear()
     doc.getElementById(STYLE_ID)?.remove()
   }
 
-  function mark(time: Element, at: number, days: readonly number[]): void {
+  function mark(time: Element, at: number, days: readonly number[]): boolean {
     const key = freshnessOf(time.getAttribute('datetime'), at, days)
     const current = time.getAttribute(FRESHNESS_ATTRIBUTE)
     if (key === undefined) {
       if (current !== null) time.removeAttribute(FRESHNESS_ATTRIBUTE)
-    } else if (current !== String(key)) {
+      return false
+    }
+    if (current !== String(key)) {
       time.setAttribute(FRESHNESS_ATTRIBUTE, String(key))
     }
+    return true
   }
 
   function scan(): void {
     scheduled = false
     if (stopped) return
+    if (!deps.active()) {
+      removeAll()
+      return
+    }
     const current = config()
-    const scopes = current.scopes ?? DEFAULT_FRESHNESS_SCOPES
-    const selector = FRESHNESS_SCOPES.filter(scope => scopes.includes(scope))
-      .map(scope => SCOPE_SELECTORS[scope])
-      .join(', ')
-    const times = deps.active() && selector !== '' ? doc.querySelectorAll(selector) : []
+    const selector = selectorFor(doc, current.scopes ?? DEFAULT_FRESHNESS_SCOPES)
+    if (selector === '') {
+      removeAll()
+      return
+    }
+    const times = doc.querySelectorAll(selector)
     if (times.length === 0) {
       removeAll()
       return
     }
     const activeTimes = new Set<Element>(times)
-    if (marked) {
-      for (const element of doc.querySelectorAll(`[${FRESHNESS_ATTRIBUTE}]`)) {
-        if (!activeTimes.has(element)) element.removeAttribute(FRESHNESS_ATTRIBUTE)
+    for (const element of markedElements) {
+      if (!activeTimes.has(element)) {
+        element.removeAttribute(FRESHNESS_ATTRIBUTE)
+        markedElements.delete(element)
       }
     }
     ensureStyle(current)
     marked = true
     const at = now()
     const days = current.ranges.ranges.map(range => range.days)
-    for (const time of times) mark(time, at, days)
+    for (const time of times) {
+      if (mark(time, at, days)) markedElements.add(time)
+      else markedElements.delete(time)
+    }
   }
 
   function schedule(): void {

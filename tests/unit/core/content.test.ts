@@ -5,7 +5,7 @@ import type { LocaleBundle } from '../../../src/core/types'
 import type { LocaleLoaderDeps } from '../../../src/shared/locale-loader'
 import { INSTANCE_MARK_PREFIX } from '../../../src/core/instance-mark'
 import { FRESHNESS_ATTRIBUTE } from '../../../src/core/freshness'
-import type { FreshnessRanges } from '../../../src/shared/freshness'
+import { DEFAULT_FRESHNESS_SCOPES, type FreshnessRanges, type FreshnessScope } from '../../../src/shared/freshness'
 import { LAYOUT_FIX_STYLE_ID } from '../../../src/core/layout-fix'
 import { installEditorConfirmBridge } from '../../../src/core/editor-confirm'
 import {
@@ -58,6 +58,7 @@ const state = vi.hoisted(() => ({
     newTabPaths: [] as readonly string[],
     chineseReadme: false,
     freshness: false,
+    freshnessScopes: ['repository', 'search'] as readonly FreshnessScope[],
     freshnessRanges: {
       ranges: [
         { days: 7, text: { light: '', dark: '' }, background: { light: '', dark: '' } },
@@ -312,6 +313,7 @@ beforeEach(() => {
     newTabPaths: [],
     chineseReadme: false,
     freshness: false,
+    freshnessScopes: DEFAULT_FRESHNESS_SCOPES,
     freshnessRanges: {
       ranges: [
         { days: 7, text: { light: '', dark: '' }, background: { light: '', dark: '' } },
@@ -1823,6 +1825,32 @@ describe('增强功能', () => {
       state.settingsListener?.({ ...state.settings, freshnessRanges: ranges, freshnessBackground: true })
       expect(style()).toContain('background-color: var(--bgColor-success-muted')
       expect(document.querySelectorAll('#gcn-freshness-style')).toHaveLength(1)
+    })
+
+    it('范围随设置与软导航生效：搜索结果仅在 /search 标记，关闭范围或离开页面后移除', async () => {
+      state.settings = { ...state.settings, freshness: true }
+      const list = document.createElement('div')
+      list.setAttribute('data-testid', 'results-list')
+      const time = document.createElement('relative-time')
+      time.setAttribute('datetime', new Date(Date.now() - 60_000).toISOString())
+      list.append(time)
+      document.body.append(list)
+      await start()
+      expect(time.hasAttribute(FRESHNESS_ATTRIBUTE)).toBe(false)
+
+      history.replaceState(null, '', '/search?q=vue')
+      window.dispatchEvent(new Event('test:locationchange'))
+      expect(time.getAttribute(FRESHNESS_ATTRIBUTE)).toBe('0')
+
+      state.settingsListener?.({ ...state.settings, freshnessScopes: ['repository'] })
+      expect(time.hasAttribute(FRESHNESS_ATTRIBUTE)).toBe(false)
+
+      state.settingsListener?.({ ...state.settings, freshnessScopes: DEFAULT_FRESHNESS_SCOPES })
+      expect(time.getAttribute(FRESHNESS_ATTRIBUTE)).toBe('0')
+
+      history.replaceState(null, '', '/vuejs/core/issues')
+      window.dispatchEvent(new Event('test:locationchange'))
+      expect(time.hasAttribute(FRESHNESS_ATTRIBUTE)).toBe(false)
     })
   })
 
