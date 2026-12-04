@@ -48,6 +48,53 @@ describe('parseCustomEntriesJson', () => {
     expect(Object.hasOwn(entries ?? {}, '__proto__')).toBe(true)
     expect(({} as Record<string, unknown>).Code).toBeUndefined()
   })
+
+  it('设置备份文件只提取其中的 customEntries，不把文件头或个人访问令牌当作词条', () => {
+    /** 占位令牌（运行时拼出，不是真实令牌） */
+    const token = `ghp_${'x'.repeat(36)}`
+    expect(
+      parseCustomEntriesJson(
+        JSON.stringify({
+          format: 'github-chinese-backup',
+          version: 1,
+          exportedAt: '2026-11-04T00:00:00.000Z',
+          customEntries: { '  Code ': ' 代码 ' }
+        })
+      )
+    ).toEqual({ Code: '代码' })
+    expect(
+      parseCustomEntriesJson(
+        JSON.stringify({
+          format: 'github-chinese-backup',
+          version: 1,
+          exportedAt: '2026-11-04T00:00:00.000Z',
+          customEntries: {}
+        })
+      )
+    ).toEqual({})
+    expect(
+      parseCustomEntriesJson(
+        JSON.stringify({
+          format: 'github-chinese-backup',
+          version: 1,
+          exportedAt: '2026-11-04T00:00:00.000Z',
+          settings: { downloadCount: true },
+          githubToken: token
+        })
+      )
+    ).toBeUndefined()
+    expect(
+      parseCustomEntriesJson(
+        JSON.stringify({
+          format: 'github-chinese-backup',
+          version: 2,
+          customEntries: { Code: '代码' }
+        })
+      )
+    ).toBeUndefined()
+    // 普通词条中翻译单词 format 仍照常保留
+    expect(parseCustomEntriesJson('{"format": "格式", "Code": "代码"}')).toEqual({ format: '格式', Code: '代码' })
+  })
 })
 
 describe('addEntry', () => {
