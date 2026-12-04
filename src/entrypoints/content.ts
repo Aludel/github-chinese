@@ -365,10 +365,14 @@ export default defineContentScript({
       label: count => message('downloadTimes', { count }),
       request: requestReleaseCounts
     })
-    // 更新时间着色：文件列表与最近提交的时间按距今远近改颜色（见 core/freshness）
+    // 更新时间着色：文件列表、最近提交与搜索结果的时间按距今远近改颜色（见 core/freshness）
     const freshness = createFreshness(document, {
       active: () => current.enabled && current.freshness,
-      config: () => ({ ranges: current.freshnessRanges, background: current.freshnessBackground })
+      config: () => ({
+        ranges: current.freshnessRanges,
+        background: current.freshnessBackground,
+        scopes: current.freshnessScopes
+      })
     })
     // 自动加载：「加载更多」与分页列表的下一页（见 core/auto-load）
     const autoLoader = createAutoLoader(document, {
@@ -513,6 +517,7 @@ export default defineContentScript({
       controller.checkLocation()
       layoutFix.refresh()
       folders.refresh()
+      freshness.refresh()
       purifier.refresh()
       autoLoader.refresh()
       readme.refresh()

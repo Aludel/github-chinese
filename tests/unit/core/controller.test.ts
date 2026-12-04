@@ -5,7 +5,7 @@ import type { LocaleBundle } from '../../../src/core/types'
 import zhCnTime from '../../../src/locales/zh-CN/common-ui/time'
 import { DEFAULT_AUTO_LOAD_SCOPES } from '../../../src/shared/auto-load'
 import { DEFAULT_BILINGUAL_SCOPES } from '../../../src/shared/bilingual'
-import { DEFAULT_FRESHNESS_RANGES } from '../../../src/shared/freshness'
+import { DEFAULT_FRESHNESS_RANGES, DEFAULT_FRESHNESS_SCOPES } from '../../../src/shared/freshness'
 import type { Settings } from '../../../src/shared/settings'
 import { $, settle, TEST_BUNDLE } from './helpers'
 import { defineFakeRelativeTime, settleTime } from './time-element'
@@ -41,6 +41,7 @@ const SETTINGS: Settings = {
   newTabPaths: [],
   chineseReadme: false,
   freshness: false,
+  freshnessScopes: DEFAULT_FRESHNESS_SCOPES,
   freshnessRanges: DEFAULT_FRESHNESS_RANGES,
   freshnessBackground: false,
   updateCheck: true,
