@@ -193,6 +193,44 @@ describe('更新时间着色', () => {
     expect(level('docs')).toBeNull()
   })
 
+  it('Turbo 恢复未跟踪的克隆时，关闭单个范围和总开关都清除残留标记', async () => {
+    document.body.innerHTML = page()
+    config = { ...config, scopes: ['repository'] }
+    const instance = start()
+    const cached = document.createElement('div')
+    cached.innerHTML = `<relative-time id="cached" ${FRESHNESS_ATTRIBUTE}="1"></relative-time>`
+    document.body.append(cached.cloneNode(true))
+    instance.refresh()
+    expect(level('cached')).toBeNull()
+    expect(level('packages')).toBe('0')
+    active = false
+    instance.refresh()
+    document.body.replaceChildren(cached.cloneNode(true))
+    document.head.insertAdjacentHTML('beforeend', '<style id="gcn-freshness-style"></style>')
+    await flush()
+    expect(level('cached')).toBeNull()
+    expect(styleCount()).toBe(0)
+  })
+
+  it('搜索结果仅标记明确的更新时间，兼容 React 日期提示和已翻译标签', async () => {
+    history.replaceState(null, '', '/search?q=vue')
+    document.body.innerHTML = `<div data-testid="results-list">
+      <li>Opened <relative-time id="opened" datetime="${ago(1)}"></relative-time></li>
+      <li>Created <relative-time id="created" datetime="${ago(1)}"></relative-time></li>
+      <li><relative-time id="unknown" datetime="${ago(1)}"></relative-time></li>
+      <li><span>更新于 <div data-inline="true" title="2026年11月8日 GMT+8 10:04">
+        <span id="modern" title="2026年11月8日 GMT+8 10:04">昨天</span></div></span></li>
+      <li>Updated <relative-time id="updated" datetime="${ago(2)}"></relative-time>
+          Opened <relative-time id="other" datetime="${ago(2)}"></relative-time></li>
+    </div>`
+    start()
+    expect(['opened', 'created', 'unknown', 'other'].map(level)).toEqual([null, null, null, null])
+    expect([level('modern'), level('updated')]).toEqual(['0', '0'])
+    document.getElementById('modern')!.title = '2024年11月8日 GMT+8 10:04'
+    await flush()
+    expect(level('modern')).toBe('stale')
+  })
+
   it('搜索结果列表仅在 /search 生效并按范围标记；关闭单个范围、离开搜索页或全部关闭时移除对应标记与样式', () => {
     document.body.innerHTML = `${page()}
       <div data-testid="results-list">
@@ -202,7 +240,7 @@ describe('更新时间着色', () => {
         </ul></div>
       </div>
       <div class="codesearch-results">
-        <relative-time id="search-legacy" datetime="${ago(FRESH_DAYS + 5)}">Sample text</relative-time>
+        更新於 <relative-time id="search-legacy" datetime="${ago(FRESH_DAYS + 5)}">Sample text</relative-time>
       </div>`
     const instance = start()
     // 非 /search 页面不标记搜索结果列表
@@ -243,7 +281,7 @@ describe('更新时间着色', () => {
 })
 
 describe('freshnessStyle', () => {
-  const selector = (key: string): string => `relative-time[${FRESHNESS_ATTRIBUTE}="${key}"]`
+  const selector = (key: string): string => `:is(relative-time, span)[${FRESHNESS_ATTRIBUTE}="${key}"]`
   const rule = (key: string, color: string): string => `${selector(key)} { color: ${color} !important; }`
   const SUCCESS = 'var(--fgColor-success, var(--color-success-fg, #1a7f37))'
   const ATTENTION = 'var(--fgColor-attention, var(--color-attention-fg, #9a6700))'

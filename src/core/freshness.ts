@@ -2,14 +2,13 @@
  * 更新时间着色：存储库文件列表（首页、目录页）各项的最近提交时间、最近一次提交的时间（文件列表上方、文件页），以及搜索结果中的更新时间，
  * 按距今远近改文字颜色，可加背景色。范围、时段（「N 天内」与「更早」）及各时段的颜色可在设置页改（见 shared/freshness）：
  * 默认按时段先后用 GitHub 主题的成功色、提示色、严重色等，更早的不变；背景色默认为同色调的柔和底色。
- * 只改颜色，不改文字；时间取自 <relative-time> 的 datetime。
+ * 只改颜色，不改文字；时间取自 datetime 或搜索结果的完整时间提示。
  * 思路参考 GitHub-Freshness（rational-stars），不搬运代码
  */
 import {
   cssSupports,
   DEFAULT_FRESHNESS_RANGES,
   DEFAULT_FRESHNESS_SCOPES,
-  FRESHNESS_SCOPES,
   isGradient,
   isValidColor,
   toneOf,
@@ -22,6 +21,7 @@ import {
   type ThemedColor
 } from '../shared/freshness'
 import { pageSite } from './page'
+import { zoneOffset } from './time-text'
 
 /** 着色的设置：时段与颜色、是否加背景色、生效范围 */
 export interface FreshnessConfig {
@@ -65,7 +65,11 @@ const SCOPE_SELECTORS: Readonly<Record<FreshnessScope, string>> = {
     '[data-testid="latest-commit"] relative-time',
     '[data-testid="latest-commit-details"] relative-time'
   ].join(', '),
-  search: '[data-testid="results-list"] relative-time, .codesearch-results relative-time'
+  search: [
+    '[data-testid="results-list"] relative-time',
+    '.codesearch-results relative-time',
+    '[data-testid="results-list"] [data-inline="true"][title] > span[title]'
+  ].join(', ')
 }
 
 function isSearchPage(doc: Document): boolean {
@@ -73,10 +77,29 @@ function isSearchPage(doc: Document): boolean {
   return location !== undefined && pageSite(location).kind === 'github' && location.pathname === SEARCH_PATH
 }
 
-function selectorFor(doc: Document, scopes: readonly FreshnessScope[]): string {
-  return FRESHNESS_SCOPES.filter(scope => scopes.includes(scope) && (scope !== 'search' || isSearchPage(doc)))
-    .map(scope => SCOPE_SELECTORS[scope])
-    .join(', ')
+/** 仅认紧邻时间的更新标签；同一条结果也可能有创建、打开等其他时间。 */
+function isUpdateTime(time: Element): boolean {
+  const target = time.matches('span') ? time.parentElement : time
+  let label = target?.previousSibling
+  while (label && !label.textContent?.trim()) label = label.previousSibling
+  return /(?:\bupdated(?: on)?|更新[于於])$/i.test(label?.textContent?.trim() ?? '')
+}
+
+/** React 搜索结果用带 title 的 span 显示日期。中文日期中的时区可能在时刻前。 */
+function timestamp(time: Element): string | null {
+  if (!time.matches('span')) return time.getAttribute('datetime')
+  const title = time.getAttribute('title') ?? ''
+  const parts = /^(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日\s*(GMT[+-][\d:]+|UTC|GMT)?\s*(上午|下午)?(\d{1,2}):(\d{2})(?:\s*\[([^\]]+)\])?$/.exec(title)
+  if (!parts) return title
+  const [, year, month, day, zone, period, hour, minute, suffix] = parts
+  const offset = zoneOffset(zone ?? suffix ?? '')
+  const h = period ? (Number(hour) % 12) + (period === '下午' ? 12 : 0) : Number(hour)
+  if (Number(month) < 1 || Number(month) > 12 || Number(day) < 1 || Number(day) > 31 || h > 23 || Number(minute) > 59) return null
+  if (offset === undefined) {
+    if (zone || suffix) return null
+    return new Date(Number(year), Number(month) - 1, Number(day), h, Number(minute)).toISOString()
+  }
+  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), h, Number(minute)) - offset * 60000).toISOString()
 }
 
 /**
@@ -196,7 +219,7 @@ export function freshnessStyle(config: FreshnessConfig, supports: CssSupports = 
   return segments
     .flatMap(([key, paint]) => {
       const body = declarations(paint, toneOf(key), config.background, supports)
-      return body === '' ? [] : [`relative-time[${FRESHNESS_ATTRIBUTE}="${key}"] { ${body} }`]
+      return body === '' ? [] : [`:is(relative-time, span)[${FRESHNESS_ATTRIBUTE}="${key}"] { ${body} }`]
     })
     .join('\n')
 }
@@ -204,9 +227,6 @@ export function freshnessStyle(config: FreshnessConfig, supports: CssSupports = 
 export function createFreshness(doc: Document, deps: FreshnessDeps): FreshnessMarker {
   const now = deps.now ?? (() => Date.now())
   const config = deps.config ?? (() => DEFAULT_CONFIG)
-  /** 页面上有没有加过：没有时关闭状态下的变动不用查找移除 */
-  let marked = false
-  const markedElements = new Set<Element>()
   let scheduled = false
   let stopped = false
 
@@ -223,25 +243,16 @@ export function createFreshness(doc: Document, deps: FreshnessDeps): FreshnessMa
     ;(doc.head ?? doc.documentElement).append(style)
   }
 
-  function removeAll(): void {
-    if (!marked) return
-    marked = false
-    for (const element of markedElements) element.removeAttribute(FRESHNESS_ATTRIBUTE)
-    markedElements.clear()
-    doc.getElementById(STYLE_ID)?.remove()
+  // Turbo 恢复的是克隆节点，不能依赖上一次扫描时保留的元素引用。
+  function clearMarks(keep?: ReadonlySet<Element>): void {
+    for (const element of doc.querySelectorAll(`[${FRESHNESS_ATTRIBUTE}]`)) {
+      if (!keep?.has(element)) element.removeAttribute(FRESHNESS_ATTRIBUTE)
+    }
   }
 
-  function mark(time: Element, at: number, days: readonly number[]): boolean {
-    const key = freshnessOf(time.getAttribute('datetime'), at, days)
-    const current = time.getAttribute(FRESHNESS_ATTRIBUTE)
-    if (key === undefined) {
-      if (current !== null) time.removeAttribute(FRESHNESS_ATTRIBUTE)
-      return false
-    }
-    if (current !== String(key)) {
-      time.setAttribute(FRESHNESS_ATTRIBUTE, String(key))
-    }
-    return true
+  function removeAll(): void {
+    clearMarks()
+    doc.getElementById(STYLE_ID)?.remove()
   }
 
   function scan(): void {
@@ -252,42 +263,54 @@ export function createFreshness(doc: Document, deps: FreshnessDeps): FreshnessMa
       return
     }
     const current = config()
-    const selector = selectorFor(doc, current.scopes ?? DEFAULT_FRESHNESS_SCOPES)
-    if (selector === '') {
-      removeAll()
-      return
+    const scopes = current.scopes ?? DEFAULT_FRESHNESS_SCOPES
+    const times = new Set<Element>()
+    if (scopes.includes('repository')) {
+      for (const time of doc.querySelectorAll(SCOPE_SELECTORS.repository)) times.add(time)
     }
-    const times = doc.querySelectorAll(selector)
-    if (times.length === 0) {
-      removeAll()
-      return
-    }
-    const activeTimes = new Set<Element>(times)
-    for (const element of markedElements) {
-      if (!activeTimes.has(element)) {
-        element.removeAttribute(FRESHNESS_ATTRIBUTE)
-        markedElements.delete(element)
+    if (scopes.includes('search') && isSearchPage(doc)) {
+      for (const time of doc.querySelectorAll(SCOPE_SELECTORS.search)) {
+        if (isUpdateTime(time)) times.add(time)
       }
     }
+    if (!times.size) {
+      removeAll()
+      return
+    }
+    clearMarks(times)
     ensureStyle(current)
-    marked = true
     const at = now()
     const days = current.ranges.ranges.map(range => range.days)
     for (const time of times) {
-      if (mark(time, at, days)) markedElements.add(time)
-      else markedElements.delete(time)
+      const key = freshnessOf(timestamp(time), at, days)
+      if (key === undefined) time.removeAttribute(FRESHNESS_ATTRIBUTE)
+      else if (time.getAttribute(FRESHNESS_ATTRIBUTE) !== String(key)) time.setAttribute(FRESHNESS_ATTRIBUTE, String(key))
     }
   }
 
-  function schedule(): void {
+  function schedule(records: MutationRecord[]): void {
     if (scheduled || stopped) return
+    // 默认关闭时只检查新增子树，避免每次页面变动都扫描整个文档。
+    if (!deps.active()) {
+      const selector = `[${FRESHNESS_ATTRIBUTE}], #${STYLE_ID}`
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element && (node.matches(selector) || node.querySelector(selector))) {
+            removeAll()
+            return
+          }
+        }
+      }
+      return
+    }
+    if (records.every(record => record.attributeName === 'title' && !(record.target as Element).matches('span, [data-inline]'))) return
     scheduled = true
     queueMicrotask(scan)
   }
 
   // 新出现的行、软导航换掉的列表；同一元素换了时间（React 复用节点）
   const observer = new MutationObserver(schedule)
-  observer.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['datetime'] })
+  observer.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['datetime', 'title'] })
   scan()
 
   return {

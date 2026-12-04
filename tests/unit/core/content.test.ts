@@ -1833,7 +1833,7 @@ describe('增强功能', () => {
       list.setAttribute('data-testid', 'results-list')
       const time = document.createElement('relative-time')
       time.setAttribute('datetime', new Date(Date.now() - 60_000).toISOString())
-      list.append(time)
+      list.append('Updated ', time)
       document.body.append(list)
       await start()
       expect(time.hasAttribute(FRESHNESS_ATTRIBUTE)).toBe(false)
