@@ -242,6 +242,8 @@ export default {
   chineseReadme: '中文版\u200b讀我檔案',
   chineseReadmeHelp: '顯示儲存庫自帶的中文版讀我檔案（如 README.zh-TW.md）。不翻譯原文。',
   freshness: '更新時間著色',
+  freshnessRepository: '檔案清單與最近提交',
+  freshnessSearch: '搜尋結果',
   freshnessRange: '時段範圍',
   freshnessDays: '天數',
   freshnessDaysUnit: '天內',

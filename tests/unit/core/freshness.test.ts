@@ -190,6 +190,35 @@ describe('更新时间着色', () => {
     await flush()
     expect(level('docs')).toBeNull()
   })
+
+  it('搜索结果列表的时间按范围标记；关闭单个范围时移除该范围的标记，全部范围关闭时移除样式', () => {
+    document.body.innerHTML = `${page()}
+      <div data-testid="results-list">
+        <div class="Result__x"><ul>
+          <li>Updated <relative-time id="search-fresh" datetime="${ago(3)}">Sample text</relative-time></li>
+          <li>Updated <relative-time id="search-stale" datetime="${ago(RECENT_DAYS + 10)}">Sample text</relative-time></li>
+        </ul></div>
+      </div>`
+    const instance = start()
+    expect([level('packages'), level('search-fresh'), level('search-stale')]).toEqual(['0', '0', 'stale'])
+
+    config = { ...config, scopes: ['repository'] }
+    instance.refresh()
+    expect(level('packages')).toBe('0')
+    expect(level('search-fresh')).toBeNull()
+    expect(level('search-stale')).toBeNull()
+    expect(styleCount()).toBe(1)
+
+    config = { ...config, scopes: ['search'] }
+    instance.refresh()
+    expect(level('packages')).toBeNull()
+    expect(level('search-fresh')).toBe('0')
+
+    config = { ...config, scopes: [] }
+    instance.refresh()
+    expect(document.querySelectorAll(`[${FRESHNESS_ATTRIBUTE}]`)).toHaveLength(0)
+    expect(styleCount()).toBe(0)
+  })
 })
 
 describe('freshnessStyle', () => {

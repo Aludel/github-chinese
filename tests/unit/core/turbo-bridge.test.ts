@@ -10,7 +10,7 @@ import {
 } from '../../../src/core/turbo-bridge'
 import { DEFAULT_AUTO_LOAD_SCOPES } from '../../../src/shared/auto-load'
 import { DEFAULT_BILINGUAL_SCOPES } from '../../../src/shared/bilingual'
-import { DEFAULT_FRESHNESS_RANGES } from '../../../src/shared/freshness'
+import { DEFAULT_FRESHNESS_RANGES, DEFAULT_FRESHNESS_SCOPES } from '../../../src/shared/freshness'
 import { $, settle, TEST_BUNDLE } from './helpers'
 
 const HOME = '/vuejs/core/issues'
@@ -1671,6 +1671,7 @@ describe('与控制器一起：排除路径', () => {
         newTabPaths: [],
         chineseReadme: false,
         freshness: false,
+        freshnessScopes: DEFAULT_FRESHNESS_SCOPES,
         freshnessRanges: DEFAULT_FRESHNESS_RANGES,
         freshnessBackground: false,
         updateCheck: true,

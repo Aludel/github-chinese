@@ -242,6 +242,8 @@ export default {
   chineseReadme: 'Chinese README',
   chineseReadmeHelp: "Shows the repository's own Chinese README (e.g. README.zh-CN.md). Does not translate the original.",
   freshness: 'Color commit dates',
+  freshnessRepository: 'Files and latest commit',
+  freshnessSearch: 'Search results',
   freshnessRange: 'Date ranges',
   freshnessDays: 'Days',
   freshnessDaysUnit: 'days',
