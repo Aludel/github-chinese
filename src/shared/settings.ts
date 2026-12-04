@@ -2,7 +2,14 @@ import { storage } from 'wxt/utils/storage'
 import { sanitizeAccelerateSettings, type AccelerateSettings } from './accelerate-categories'
 import { DEFAULT_AUTO_LOAD_SCOPES, sanitizeAutoLoadScopes, type AutoLoadScope } from './auto-load'
 import { DEFAULT_BILINGUAL_SCOPES, isBilingualStyle, sanitizeBilingualScopes, type BilingualScope, type BilingualStyle } from './bilingual'
-import { DEFAULT_FRESHNESS_RANGES, sanitizeFreshnessRanges, type FreshnessRanges } from './freshness'
+import {
+  DEFAULT_FRESHNESS_RANGES,
+  DEFAULT_FRESHNESS_SCOPES,
+  sanitizeFreshnessRanges,
+  sanitizeFreshnessScopes,
+  type FreshnessRanges,
+  type FreshnessScope
+} from './freshness'
 import { isPageLocalePreference, isUiLanguagePreference, type PageLocalePreference, type UiLanguagePreference } from './locale'
 import { DEFAULT_NEW_TAB_SCOPES, sanitizeNewTabScopes, type NewTabScope } from './new-tab'
 import { DEFAULT_CUSTOM_TIME_FORMAT, isTimeFormatMode, sanitizeTimeFormat, type TimeFormatMode } from './time-format'
@@ -83,8 +90,10 @@ export interface Settings extends AccelerateSettings {
   readonly newTabPaths: readonly string[]
   /** 中文版自述：存储库首页、目录页的自述文件有中文版时换成中文版（见 core/chinese-readme） */
   readonly chineseReadme: boolean
-  /** 更新时间着色：文件列表与最近提交的时间按距今远近改颜色（见 core/freshness） */
+  /** 更新时间着色：文件列表、最近提交与搜索结果的时间按距今远近改颜色（见 core/freshness） */
   readonly freshness: boolean
+  /** 更新时间着色的范围（见 shared/freshness） */
+  readonly freshnessScopes: readonly FreshnessScope[]
   /** 更新时间着色的时段：各时段的天数，与在 GitHub 浅色、深色主题下的文字颜色、背景色，空为默认（见 shared/freshness） */
   readonly freshnessRanges: FreshnessRanges
   /** 更新时间着色加背景色 */
@@ -131,6 +140,7 @@ export const DEFAULT_SETTINGS: Settings = {
   newTabPaths: [],
   chineseReadme: false,
   freshness: false,
+  freshnessScopes: DEFAULT_FRESHNESS_SCOPES,
   freshnessRanges: DEFAULT_FRESHNESS_RANGES,
   freshnessBackground: false,
   updateCheck: true,
@@ -178,7 +188,7 @@ function isStringArray(value: unknown): value is string[] {
  * 合并存储值与默认值，丢弃类型不符的字段与未知字段；加速源设置见 sanitizeAccelerateSettings。
  * 旧版本的首选加速源为自动选择（accelerateSource: 'auto'）时开启故障转移（自动选择要探测）
  */
-export function mergeSettings(stored: unknown): Settings {
+export function mergeSettings(stored: unknown, previousScopes?: unknown): Settings {
   if (typeof stored !== 'object' || stored === null) return DEFAULT_SETTINGS
   const value = stored as Record<string, unknown>
   const pickBoolean = (key: keyof Settings, fallback: boolean): boolean =>
@@ -213,6 +223,7 @@ export function mergeSettings(stored: unknown): Settings {
     newTabPaths: isStringArray(value.newTabPaths) ? value.newTabPaths : DEFAULT_SETTINGS.newTabPaths,
     chineseReadme: pickBoolean('chineseReadme', DEFAULT_SETTINGS.chineseReadme),
     freshness: pickBoolean('freshness', DEFAULT_SETTINGS.freshness),
+    freshnessScopes: sanitizeFreshnessScopes(Object.hasOwn(value, 'freshnessScopes') ? value.freshnessScopes : previousScopes),
     // 1.6 的 freshnessDays、freshnessColors 换算成时段设置，之后保存时不再写入
     freshnessRanges: sanitizeFreshnessRanges(value.freshnessRanges, { days: value.freshnessDays, colors: value.freshnessColors }),
     freshnessBackground: pickBoolean('freshnessBackground', DEFAULT_SETTINGS.freshnessBackground),
@@ -232,24 +243,60 @@ export function sanitizeCustomEntries(stored: unknown): CustomEntries {
   return Object.fromEntries(entries)
 }
 
+// 旧版会整项覆盖 settings，单独同步一份范围，供缺少该字段的旧版写入后恢复。
+const scopesKey = 'sync:freshnessScopes'
+
 export async function getSettings(): Promise<Settings> {
-  return mergeSettings(await settingsItem.getValue())
+  const [stored, scopes] = await storage.getItems([settingsItem, scopesKey] as const)
+  return mergeSettings(stored?.value, scopes?.value)
 }
 
 /** 要写入的部分设置；按当前设置计算时传函数（如增删列表项，读改写不丢失之前的修改） */
 export type SettingsPatch = Partial<Settings> | ((current: Settings) => Partial<Settings>)
 
 /** 合并写入；已删除的设置项一并写入固定值（见 LEGACY_SETTING_VALUES） */
-export async function updateSettings(patch: SettingsPatch): Promise<Settings> {
+async function writeSettings(patch: SettingsPatch): Promise<Settings> {
   const current = await getSettings()
   const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) }
-  await settingsItem.setValue({ ...next, ...LEGACY_SETTING_VALUES })
+  await storage.setItems([
+    { item: settingsItem, value: { ...next, ...LEGACY_SETTING_VALUES } },
+    { key: scopesKey, value: next.freshnessScopes }
+  ])
   return next
+}
+
+// 扩展设置页与弹出页同源。将读取、计算补丁和写入都放在锁内。
+let pending: Promise<unknown> = Promise.resolve()
+export function updateSettings(patch: SettingsPatch): Promise<Settings> {
+  if (globalThis.navigator?.locks) return navigator.locks.request('gcn:settings', () => writeSettings(patch))
+  // 不支持 Web Locks 的环境仍串行处理本页面内的写入。
+  const task = pending.then(() => writeSettings(patch))
+  pending = task.catch(() => undefined)
+  return task
 }
 
 /** 设置变化时回调合并后的新设置与变化前的设置 */
 export function watchSettings(callback: (settings: Settings, previous: Settings) => void): () => void {
-  return settingsItem.watch((value, previous) => callback(mergeSettings(value), mergeSettings(previous)))
+  let lastScopes: readonly FreshnessScope[] | undefined
+  let revision = 0
+  const stop = settingsItem.watch((value, previous) => {
+    const version = ++revision
+    const notify = (fallback: unknown): void => {
+      if (version !== revision) return
+      const before = mergeSettings(previous, fallback)
+      const next = mergeSettings(value, before.freshnessScopes)
+      lastScopes = next.freshnessScopes
+      callback(next, before)
+    }
+    // 新打开的页面也可能连续收到旧版设置，此时前后两份都没有范围。
+    if (!lastScopes && !previous.freshnessScopes && !value.freshnessScopes) {
+      void storage.getItem(scopesKey).then(notify, () => notify(undefined))
+    } else notify(lastScopes)
+  })
+  return () => {
+    revision++
+    stop()
+  }
 }
 
 export async function getCustomEntries(): Promise<CustomEntries> {
