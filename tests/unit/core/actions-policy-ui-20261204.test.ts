@@ -63,6 +63,38 @@ const row = (event: string) =>
   '</span><input type="hidden" name="allowed_events[]" value="' +
   event +
   '"></li>'
+const createRow = (event: string) => {
+  const item = document.createElement('li')
+  item.className = 'Box-row d-flex flex-justify-between flex-items-center py-2'
+
+  const label = document.createElement('span')
+  label.className = 'd-flex flex-items-center gap-2 wb-break-word'
+  label.id = 'event-' + event
+  label.textContent = event
+
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.setAttribute('data-component', 'IconButton')
+  button.setAttribute('data-telemetry-action', 'repo.ruleset_form.delete_option')
+  button.setAttribute('aria-labelledby', 'delete-' + event)
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  icon.setAttribute('aria-hidden', 'true')
+  button.append(icon)
+
+  const tooltip = document.createElement('span')
+  tooltip.setAttribute('data-component', 'Tooltip')
+  tooltip.setAttribute('aria-hidden', 'true')
+  tooltip.id = 'delete-' + event
+  tooltip.textContent = 'Delete ' + event
+
+  const input = document.createElement('input')
+  input.type = 'hidden'
+  input.name = 'allowed_events[]'
+  input.value = event
+
+  item.append(label, button, tooltip, input)
+  return item
+}
 const form = (rows = events.map(([event]) => row(event)).join('')) =>
   '<form id="policy" action="' +
   base +
@@ -142,8 +174,10 @@ describe.each([
     $('#picker').addEventListener('click', event => {
       const item = (event.target as Element).closest('[role="option"]')
       if (item) {
-        ;($('#rule-value') as HTMLInputElement).value = item.getAttribute('data-id')!
-        $('#selected').innerHTML = row(item.getAttribute('data-id')!)
+        const eventId = item.getAttribute('data-id')
+        if (eventId === null) return
+        ;($('#rule-value') as HTMLInputElement).value = eventId
+        $('#selected').replaceChildren(createRow(eventId))
       }
     })
     const chosen = $('[role="option"][data-id="workflow_run"] [data-component="ActionList.Item.Label"]')
@@ -158,6 +192,16 @@ describe.each([
       expect(chosen.textContent).toBe(expected('workflow_run'))
       expect($('#event-workflow_run').textContent).toBe(expected('workflow_run'))
     }
+    const unsafeId = '<img src=x onerror=alert(1)>'
+    const unsafeOption = document.createElement('li')
+    unsafeOption.setAttribute('role', 'option')
+    unsafeOption.setAttribute('data-id', unsafeId)
+    unsafeOption.textContent = unsafeId
+    $('#picker ul').append(unsafeOption)
+    unsafeOption.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(document.getElementById('event-' + unsafeId)?.textContent).toBe(unsafeId)
+    expect(document.querySelector('#selected img')).toBeNull()
+    expect(($('input[name="allowed_events[]"]') as HTMLInputElement).value).toBe(unsafeId)
   })
 
   it('事件选择器整块替换与切换语言后持续翻译，停止后恢复原文', async () => {

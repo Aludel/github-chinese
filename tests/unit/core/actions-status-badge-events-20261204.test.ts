@@ -127,7 +127,9 @@ describe.each([
     const output = document.getElementById('markdown') as HTMLTextAreaElement
     const image = document.getElementById('badge') as HTMLImageElement
     select.addEventListener('change', () => {
-      image.src = base + '/badge.svg?event=' + select.value
+      const badgeUrl = new URL(base + '/badge.svg')
+      badgeUrl.searchParams.set('event', select.value)
+      image.src = badgeUrl.href
       output.value = markdown(select.value)
     })
     for (const event of ['push', 'pull_request_review_comment', 'workflow_dispatch']) {
