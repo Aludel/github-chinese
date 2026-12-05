@@ -74,6 +74,7 @@ export default {
     // 你与议题、拉取请求的关系
     'You opened this issue': '你打开了此议题',
     'You commented on this issue': '你评论了此议题',
+    'You are assigned to and commented on this issue': '你是此议题的受理人并发表了评论',
     'You commented on and opened this issue': '你打开并评论了此议题',
     'You were mentioned on and commented on this issue': '你在此议题中被提及并发表了评论',
     'You opened this pull request': '你创建了此拉取请求',

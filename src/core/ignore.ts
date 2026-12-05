@@ -118,11 +118,13 @@ export const LIST_NAME_SELECTORS: readonly string[] = [
 ]
 
 /**
- * 议题类型名称区域：议题类型令牌（议题列表行、议题页标题区、侧栏、时间线）与议题页置顶标题栏里的类型名
+ * 议题类型名称区域：议题类型令牌（议题列表行、议题页标题区、侧栏、时间线）、置顶标题栏与悬浮卡片里的类型名
  * （类型由组织定义，类型名是用户内容）。处理同标签名称区域：整段是默认类型名称表（PageDictionary.issueTypes）的原文时
  * 照常翻译，其余保持原文、不记未翻译
  */
 export const ISSUE_TYPE_NAME_SELECTORS: readonly string[] = [
+  // 经典悬浮卡片（包括发行版等页面）：类型徽章紧随原生 State 组件，正文摘要仍按用户内容保护。
+  '.js-hovercard-content .State[data-view-component] + span.d-inline-flex[data-view-component]',
   '[class*="issueTypeTokenContainer__"] [class*="prc-Token-TokenTextContainer-"]',
   '[class*="smallMetadataRow__"] > [class*="smallToken__"]',
   // 侧栏、创建弹窗与项目面板共用的类型选择器；不依赖会被翻译的 aria-label。
