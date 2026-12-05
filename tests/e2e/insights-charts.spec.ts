@@ -25,6 +25,17 @@ test('社区 SVG 翻译数字日期和重绘内容，并保留用户图表及 Ma
           </svg>
         </div>
       </community-contributions-graph>
+      <discussion-page-views-graph>
+        <div id="discussion-page-views" class="graph-canvas js-graph">
+          <svg class="viz">
+            <text id="views-logged-in" class="legend-text">logged in</text>
+            <text id="views-anonymous" class="legend-text">anonymous</text>
+            <text id="views-timeline" class="axis-label">Timeline</text>
+            <text id="views-quantity" class="axis-label">Quantity</text>
+            <g class="tick-labels-x"><g class="tick"><text id="views-date">11/05</text></g></g>
+          </svg>
+        </div>
+      </discussion-page-views-graph>
       <p id="non-axis-ratio">10/29</p>
       <svg id="user-svg" class="viz"><text class="legend-text">discussions</text><text class="axis-label">Timeline</text><g class="tick-labels-x"><text>10/29</text></g></svg>
       <div class="markdown-body"><svg id="markdown-svg" class="highcharts-root"><text class="highcharts-axis-title">Frequency</text><g class="highcharts-xaxis-labels"><text><title>Nov 29</title>N…</text><text>Nov</text></g></svg></div>
@@ -44,6 +55,11 @@ test('社区 SVG 翻译数字日期和重绘内容，并保留用户图表及 Ma
   await expect(page.locator('#community-pulls')).toHaveText('拉取请求')
   await expect(page.locator('#community-timeline')).toHaveText('时间线')
   await expect(page.locator('#community-quantity')).toHaveText('数量')
+  await expect(page.locator('#views-logged-in')).toHaveText('已登录')
+  await expect(page.locator('#views-anonymous')).toHaveText('匿名')
+  await expect(page.locator('#views-timeline')).toHaveText('时间线')
+  await expect(page.locator('#views-quantity')).toHaveText('数量')
+  await expect(page.locator('#views-date')).toHaveText('11月5')
   await expect(page.locator('#community-date')).toHaveText('10月29')
   await expect(page.locator('#community-padded-date')).toHaveText('11月4')
   await expect(page.locator('#community-edge-date')).toHaveText('11月28')
@@ -70,12 +86,18 @@ test('社区 SVG 翻译数字日期和重绘内容，并保留用户图表及 Ma
     tick.append(text)
     document.querySelector('#community-insights-contributions .tick-labels-x')!.append(tick)
     document.querySelector('#community-timeline')!.textContent = 'Timeline'
+    document.querySelector('#views-logged-in')!.textContent = 'logged in'
+    document.querySelector('#views-quantity')!.textContent = 'Quantity'
+    document.querySelector('#views-date')!.firstChild!.textContent = '12/01'
     document.querySelector('#community-tooltip-date')!.textContent = 'January 4 2027'
     document.querySelector('#community-tooltip')!.lastChild!.textContent = '1 pull requests created'
   })
   await expect(page.locator('#community-date')).toHaveText('12月1')
   await expect(page.locator('#community-new-date')).toHaveText('1月2')
   await expect(page.locator('#community-timeline')).toHaveText('时间线')
+  await expect(page.locator('#views-logged-in')).toHaveText('已登录')
+  await expect(page.locator('#views-quantity')).toHaveText('数量')
+  await expect(page.locator('#views-date')).toHaveText('12月1')
   await expect(page.locator('#community-tooltip-date')).toHaveText('2027年1月4日')
   await expect(page.locator('#community-tooltip')).toHaveText('2027年1月4日已创建 1 个拉取请求')
 
@@ -83,6 +105,10 @@ test('社区 SVG 翻译数字日期和重绘内容，并保留用户图表及 Ma
   await expect(page.locator('#community-discussions')).toHaveText('討論')
   await expect(page.locator('#community-timeline')).toHaveText('時間軸')
   await expect(page.locator('#community-quantity')).toHaveText('數量')
+  await expect(page.locator('#views-logged-in')).toHaveText('已登入')
+  await expect(page.locator('#views-anonymous')).toHaveText('匿名')
+  await expect(page.locator('#views-timeline')).toHaveText('時間軸')
+  await expect(page.locator('#views-quantity')).toHaveText('數量')
   await expect(page.locator('#community-date')).toHaveText('12月1')
   await expect(page.locator('#community-tooltip-date')).toHaveText('2027年1月4日')
   await expect(page.locator('#community-tooltip')).toHaveText('2027年1月4日已建立 1 個拉取請求')
@@ -91,6 +117,11 @@ test('社区 SVG 翻译数字日期和重绘内容，并保留用户图表及 Ma
 
   await extension.setSettings({ language: 'zh-TW', translation: false, updateCheck: false })
   await expect(page.locator('#community-discussions')).toHaveText('discussions')
+  await expect(page.locator('#views-logged-in')).toHaveText('logged in')
+  await expect(page.locator('#views-anonymous')).toHaveText('anonymous')
+  await expect(page.locator('#views-timeline')).toHaveText('Timeline')
+  await expect(page.locator('#views-quantity')).toHaveText('Quantity')
+  await expect(page.locator('#views-date')).toHaveText('12/01')
   await expect(page.locator('#community-timeline')).toHaveText('Timeline')
   await expect(page.locator('#community-date')).toHaveText('12/01')
   await expect(page.locator('#community-new-date')).toHaveText('1/02')

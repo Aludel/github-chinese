@@ -39,8 +39,9 @@ export const SKIP_TAG_RELEASE_SELECTORS: readonly string[] = [
   // Highcharts 图表（洞察页、规则集仪表板等）：图例、坐标轴标题、提示框（foreignObject 内的 HTML）、
   // 数据点与数据系列的无障碍名称都是界面文字；重绘时引擎按插入的文本重译
   'svg.highcharts-root',
-  // 社区贡献图使用独立 SVG；只放行 GitHub 固定图表容器，用户 SVG 仍跳过
-  '#community-insights-contributions svg.viz'
+  // 社区贡献图与讨论浏览量图使用独立 SVG；只放行 GitHub 固定图表容器，用户 SVG 仍跳过
+  '#community-insights-contributions svg.viz',
+  '#discussion-page-views svg.viz'
 ]
 
 /** 通用退出标记：其内不翻译，重新进入区域也不越过 */
