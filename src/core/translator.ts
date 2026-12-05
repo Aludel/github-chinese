@@ -196,6 +196,8 @@ const DISCUSSION_ADMIN_SUFFIX_RE = /\S\s+Admin\s*$/
 const BILLING_DATE_CELL_SELECTOR = 'react-app[app-name="billing-app"] [data-testid="usage-table"] [data-testid="identifier-td"]'
 /** relative-time 认可的 hour-cycle 取值，其余按浏览器默认 */
 const HOUR_CYCLES: ReadonlySet<string> = new Set(['h11', 'h12', 'h23', 'h24'])
+/** GitHub auto-check-element 用于浏览器原生有效性提示的默认消息。 */
+const AUTO_CHECK_VALIDITY_MESSAGES: ReadonlySet<string> = new Set(['Verifying…', 'Verifying...', 'Validation failed'])
 
 /**
  * 语言的默认小时制，取法与 relative-time 判断浏览器默认相同（hour12 为 true 即 h12，否则 h23）：
@@ -245,6 +247,38 @@ const SCANNING_HARD_SKIP_SELECTOR = [
   '.markdown-body',
   '.comment-body'
 ].join(', ')
+/** Actions 把原生检查定位与策略标题插在代码表格中；只允许越过表格外壳。 */
+const ACTIONS_ANNOTATION_HARD_SKIP_SELECTOR = [
+  SKIP_TAG_SELECTOR,
+  ...EXIT_SELECTORS,
+  ...CODE_CONTAINER_SELECTORS.filter(selector => selector !== '.js-file-line-container'),
+  '.markdown-body',
+  '.comment-body'
+].join(', ')
+const ACTIONS_ANNOTATION_LABEL_SELECTOR =
+  '.js-file-line-container > tbody > tr.js-inline-annotations > td > .check-annotation > p > ' +
+  ':is(span.color-fg-muted.d-inline-block, span.annotation-title)'
+const DIFF_REACTION_CONTAINER_SELECTOR = '[class*="ReactionViewerContainer__"]'
+const DIFF_REACTION_TOOLTIP_SELECTOR = DIFF_REACTION_CONTAINER_SELECTOR + ' [role="toolbar"] > span[data-component="Tooltip"]'
+/** AI 资源结果头部把固定前缀与用户查询放在同一个 Text；查询必须逐字保留。 */
+const SEARCH_RESULT_HEADING_SELECTOR =
+  'div[class*="ResultsHeader__"] > h2#search-results-count[data-component="Heading"], ' +
+  'div[class*="ResultsHeader__"] > span[aria-hidden="true"][class*="ResultsHeading__"]'
+const SEARCH_RESULT_HEADING_HARD_SKIP_SELECTOR = HARD_SKIP_SELECTOR + ', .markdown-body, .comment-body, [data-testid="results-list"]'
+const DASHBOARD_RELEASE_CARD_SELECTOR = 'article.js-feed-item-component[data-hydro-view]'
+const DASHBOARD_RELEASE_READ_MORE_SELECTOR = '.markdown-body a[href]'
+const DASHBOARD_RELEASE_PATH_RE = /^\/[^/]+\/[^/]+\/releases\/tag\/[^/]+\/?$/
+const DASHBOARD_MERGED_PULL_REQUEST_PATH_RE = /^\/[^/]+\/[^/]+\/pull\/\d+\/?$/
+const MARKDOWN_ALERT_TITLE_SELECTOR = 'div.markdown-alert > p.markdown-alert-title'
+const ISSUE_FILE_PREVIEW_LINE_SELECTOR = 'div.Box.Box--condensed > div.Box-header > p.color-fg-muted'
+const ISSUE_FILE_PREVIEW_LINE_RE = /^(?:Line \d+|Lines \d+ to \d+) in$/
+/** 仅放行这四类 Markdown 渲染器标题；Note、正文与自定义标题继续保留原文。 */
+const MARKDOWN_ALERT_TITLES: Readonly<Record<string, string>> = {
+  tip: 'Tip',
+  important: 'Important',
+  warning: 'Warning',
+  caution: 'Caution'
+}
 const EXIT_SELECTOR = EXIT_SELECTORS.join(', ')
 const LABEL_SELECTOR = LABEL_SELECTORS.join(', ')
 const SAVED_REPLY_SELECTOR = 'li[role="option"][class*="SavedReplies__"]'
@@ -264,11 +298,18 @@ const OBSERVED_ATTRIBUTES = [
     'data-action',
     // Copilot 原生代码块的工具栏与提示通过这些属性关联。
     'data-telemetry-action',
+    // MarkdownViewer 原生折叠控件复用或取消折叠时重新验证保护边界。
+    'data-clamped-content-rest',
+    'data-clamped-content-collapse',
     'aria-labelledby',
     'aria-controls',
     'aria-modal',
     'aria-describedby',
     'aria-hidden',
+    // 系统工作流的侧栏选中状态可能晚于页头和运行标签到达。
+    'aria-current',
+    // 自托管运行器命令复制控件通过 for 与命令元素关联。
+    'for',
     // 区域词条依赖的结构属性变动只重判已命中的少量文字，不触发整页遍历。
     'class',
     'id',
@@ -277,6 +318,11 @@ const OBSERVED_ATTRIBUTES = [
     'data-component',
     'data-testid',
     'data-hovercard-type',
+    'data-hovercard-url',
+    'data-hydro-view',
+    'data-hydro-click',
+    'data-marker-navigation-comment-id',
+    'data-marker-navigation-comment-thread-id',
     'aria-haspopup',
     'popover',
     // 账单图表切换月份 / 模型视图时，Portal 表格可能复用原节点。
@@ -437,8 +483,11 @@ function soleDescriptionHint(region: Element): Element | null {
 function placeholderRegionOf(element: Element): Element {
   const parent = element.parentElement
   if (parent === null) return element
+  // 议题模板编辑器把空模板提示包在预览 div 的 span 中。
+  if (element.classList.contains('js-template-content-preview')) return parent
   switch (element.localName) {
     case 'span':
+      if (parent.classList.contains('js-template-content-preview')) return parent.parentElement ?? element
       return soleDescriptionHint(parent) === element ? parent : element
     case 'p':
       return soleParagraph(parent) === element ? parent : element
@@ -595,6 +644,34 @@ export function createTranslator(options: TranslatorOptions): Translator {
     timePositions.invalidate()
   }
 
+  /** auto-check 的默认消息通过事件 detail.setValidity() 设置，不会进入可遍历的文本节点。 */
+  function onAutoCheckValidity(event: Event): void {
+    const detail = (event as CustomEvent<{ message?: unknown; setValidity?: (message: string) => unknown }>).detail
+    if (!detail) return
+
+    const source = typeof detail.message === 'string' ? detail.message : undefined
+    const translatedSource = source && AUTO_CHECK_VALIDITY_MESSAGES.has(source) ? matcher.translateRaw(source, pages) : undefined
+    const input = event.target instanceof HTMLInputElement ? event.target : null
+
+    // 优先包装 GitHub 提供的 setter；若跨世界事件详情不可写，则在事件监听完成后直接更新原生校验状态。
+    if (input && source && translatedSource !== undefined) {
+      void Promise.resolve().then(() => {
+        if (input.isConnected && input.validationMessage === source) input.setCustomValidity(translatedSource)
+      })
+    }
+
+    if (typeof detail.setValidity !== 'function') return
+    const setValidity = detail.setValidity
+    try {
+      detail.setValidity = function (this: unknown, message: string): unknown {
+        const translated = AUTO_CHECK_VALIDITY_MESSAGES.has(message) ? matcher.translateRaw(message, pages) : undefined
+        return Reflect.apply(setValidity, this, [translated ?? message])
+      }
+    } catch {
+      // 冻结或跨执行环境的 detail 对象不能改写时，由上面的输入框兜底处理。
+    }
+  }
+
   /** 元素自身或祖先中最近的跳过区域；组合选择器出错时退回只按标签判断 */
   function closestSkipped(element: Element): Element | null {
     for (let current: Element | null = element; current;) {
@@ -612,13 +689,16 @@ export function createTranslator(options: TranslatorOptions): Translator {
 
   /** 放行的跳过标签：自身未命中忽略规则时不算跳过区域，继续向上找 */
   function isReleasedSkipTag(element: Element): boolean {
-    const fixedUi = isScanningUiCodeLabel(element) || isDependabotWorkflowName(element) || isFeaturePreviewDescription(element)
+    const fixedUi =
+      isScanningUiCodeLabel(element) || isDependabotWorkflowName(element) || isHostedRunnerHeading(element) || isNativeMarkdownUi(element)
     return ((SKIP_TAGS.has(element.localName) && isReleasedTag(element)) || fixedUi) && (!elementMatches(ignore, element) || fixedUi)
   }
 
-  const featurePreviewDescriptions = new Set<Element>()
+  const nativeMarkdownBlocks = new Set<Element>()
   const featurePreviewHeadingPrefix = 'feature-preview-dialog-heading-'
   const featurePreviewDialogSelector = '[data-component="Dialog"][role="dialog"][aria-modal="true"]'
+  const featurePreviewToggleSelector =
+    'div[data-telemetry-action="shared.feature_preview.toggle_feature"][class*="prc-ToggleSwitch-ToggleSwitch-"]'
 
   /** 功能预览对话框中的功能开关使用固定的 On / Off 标签；验证原生 tab 关联后再允许覆盖页面词典。 */
   function isFeaturePreviewPanel(panel: Element): boolean {
@@ -646,12 +726,47 @@ export function createTranslator(options: TranslatorOptions): Translator {
     )
   }
 
-  /** 同一个状态词在页面词典里可能是介词（On branch）；只处理功能预览面板中成对的语义开关。 */
+  /** 同一个状态词在页面词典里可能是介词（On branch）；只处理功能预览的原生开关。 */
   function featurePreviewState(node: Text, source: string): string | undefined {
-    if (source !== 'On' && source !== 'Off') return undefined
+    const state = normalizeText(source)
+    if (state !== 'On' && state !== 'Off') return undefined
     const parent = node.parentElement
+    if (!parent || parent.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR)) return undefined
+    // Primer ToggleSwitch 的 On / Off 是按钮旁的只读标签，不在按钮内部，也没有 radiogroup。
+    // 用 GitHub 的功能开关标记及按钮到标题的关联识别，兼容没有 tabpanel 的窄屏详情。
+    const toggle = parent.closest(featurePreviewToggleSelector)
+    if (toggle) {
+      const status = parent.parentElement
+      const button = [...toggle.children].find(child => safeMatches(child, 'button[aria-pressed][aria-labelledby]'))
+      const headingId = button?.getAttribute('aria-labelledby')
+      const heading = headingId ? doc.getElementById(headingId) : null
+      const dialog = toggle.closest(featurePreviewDialogSelector)
+      const panel = toggle.closest('[role="tabpanel"]')
+      const states = status && [...status.children].map(item => normalizeText(sourceTextOf(item)))
+      if (
+        parent.children.length === 0 &&
+        safeMatches(parent, 'span[class*="prc-ToggleSwitch-StatusTextItem-"][data-hidden]') &&
+        status?.parentElement === toggle &&
+        safeMatches(status, 'span[class*="prc-ToggleSwitch-StatusText-"][aria-hidden="true"]') &&
+        states?.length === 2 &&
+        states.includes('On') &&
+        states.includes('Off') &&
+        heading &&
+        safeMatches(heading, 'h1[data-component="Heading"]') &&
+        heading.id.startsWith(featurePreviewHeadingPrefix) &&
+        heading.id.length > featurePreviewHeadingPrefix.length &&
+        dialog &&
+        heading.closest(featurePreviewDialogSelector) === dialog &&
+        (!panel || (heading.closest('[role="tabpanel"]') === panel && isFeaturePreviewPanel(panel)))
+      ) {
+        const translated = matcher.translateRaw(source, ['common', 'dashboard'])
+        if (translated !== undefined) contextualNodes.add(node)
+        return translated
+      }
+      return undefined
+    }
     const control = parent?.closest('button,[role="radio"],[role="switch"],label')
-    if (!control || control.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR)) return undefined
+    if (!control) return undefined
     const panel = control.closest('[role="tabpanel"]')
     if (!panel || !isFeaturePreviewPanel(panel)) return undefined
     const dialog = panel.closest(featurePreviewDialogSelector)
@@ -669,8 +784,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
     return translated
   }
 
-  /** 原生功能预览的说明同样使用 Markdown；只放行完整关联的标签面板，不越过用户正文或退出标记。 */
-  function isFeaturePreviewDescription(element: Element): boolean {
+  /** 识别使用 Markdown 的 GitHub 官方指南和弹窗说明，保留用户内容与退出标记。 */
+  function isNativeMarkdownUi(element: Element): boolean {
     if (
       element.localName !== 'div' ||
       !element.classList.contains('markdown-body') ||
@@ -679,17 +794,34 @@ export function createTranslator(options: TranslatorOptions): Translator {
       element.parentElement?.closest('.markdown-body, .comment-body')
     )
       return false
+    if (pages.includes('git-guides') && safeMatches(element, 'main.font-mktg > div.git-guide[data-hpc]')) return true
     const panel = element.closest('[role="tabpanel"]')
-    return panel !== null && isFeaturePreviewPanel(panel)
+    if (panel !== null && isFeaturePreviewPanel(panel)) return true
+    if (
+      !pages.includes('search') ||
+      !/^\/search\/?$/.test(host.location.pathname) ||
+      !safeMatches(element, '[class*="dialogBody__"]') ||
+      element.parentElement?.getAttribute('data-component') !== 'Dialog.Body'
+    )
+      return false
+    const dialog = element.closest(featurePreviewDialogSelector)
+    const heading = dialog?.querySelector('h1[data-component="Dialog.Title"][id]')
+    return !!(
+      dialog &&
+      heading &&
+      dialog.getAttribute('aria-labelledby')?.split(/\s+/).includes(heading.id) &&
+      normalizeText(sourceTextOf(heading)) === 'Search cheat sheet' &&
+      element.querySelector('a[href="https://docs.github.com/articles/about-searching-on-github"]')
+    )
   }
 
-  /** 关联可能晚于说明到达；仅重查变动所在的预览弹窗，失去原生结构的旧说明先还原。 */
-  function refreshFeaturePreviewDescriptions(elements: Iterable<Element>): void {
-    for (const description of featurePreviewDescriptions) {
-      if (description.isConnected && isFeaturePreviewDescription(description)) continue
+  /** 关联可能晚于说明到达；仅重查变动所在的官方弹窗，失去原生结构的旧说明先还原。 */
+  function refreshNativeMarkdownUi(elements: Iterable<Element>): void {
+    for (const description of nativeMarkdownBlocks) {
+      if (description.isConnected && isNativeMarkdownUi(description)) continue
       restoreSubtree(description)
       forgetWithin(description)
-      featurePreviewDescriptions.delete(description)
+      nativeMarkdownBlocks.delete(description)
     }
     const dialogs = new Set<Element>()
     for (const element of elements) {
@@ -698,30 +830,70 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
     for (const dialog of dialogs) {
       for (const description of dialog.querySelectorAll('div.markdown-body')) {
-        if (!featurePreviewDescriptions.has(description) && isFeaturePreviewDescription(description)) walk(description, 'translate')
+        if (!nativeMarkdownBlocks.has(description) && isNativeMarkdownUi(description)) walk(description, 'translate')
       }
+      // 标题、aria 关联或开关标记可能晚于状态文字到达，届时重判实际开关。
+      for (const toggle of dialog.querySelectorAll(featurePreviewToggleSelector)) walk(toggle, 'translate')
     }
   }
 
-  /** Dependabot 的系统工作流有固定地址；同名的用户工作流仍是用户内容。 */
+  /** Dependabot 的系统工作流名称固定；其余工作流名称保持原文。 */
   function isDependabotWorkflowName(element: Element): boolean {
     if (
       !pages.includes('actions') ||
       element.children.length > 0 ||
-      element.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR) ||
-      normalizeText(
-        childTexts(element)
-          .map(node => records.peekText(node))
-          .join('')
-      ) !== 'Dependabot Updates'
+      element.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR)
     )
       return false
-    if (
-      /^\/[^/]+\/[^/]+\/actions\/workflows\/dependabot\/dependabot-updates\/?$/.test(host.location.pathname) &&
-      safeMatches(element, '[class*="MainContent__"] strong')
+    const source = normalizeText(
+      childTexts(element)
+        .map(node => records.peekText(node))
+        .join('')
     )
-      return true
-    return false
+    const pathname = host.location.pathname
+    const fixedName =
+      source === 'Dependabot Updates' && /^\/[^/]+\/[^/]+\/actions\/workflows\/dependabot\/dependabot-updates\/?$/.test(pathname)
+    return fixedName && safeMatches(element, '[class*="MainContent__"] strong')
+  }
+
+  /** 运行器列表的两种托管类别是固定界面标题；自托管运行器名称仍受列表标题保护。 */
+  function isHostedRunnerHeading(element: Element): boolean {
+    if (
+      !pages.includes('actions') ||
+      !/^\/[^/]+\/[^/]+\/actions\/runners\/?$/.test(host.location.pathname) ||
+      !safeMatches(element, '[data-listview-item-title-container] > h4') ||
+      element.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR) ||
+      !/^(?:Standard|Larger) GitHub-hosted runners$/.test(normalizeText(sourceTextOf(element)))
+    )
+      return false
+    const list = element.closest('[data-listview-component="items-list"]')
+    const labelId = list?.getAttribute('aria-labelledby')
+    const label = labelId ? doc.getElementById(labelId) : null
+    return !!label && normalizeText(sourceTextOf(label)) === 'GitHub-hosted runners list'
+  }
+
+  /** 类别名称可在列表骨架之后到达或复用标题；只重判变动附近的运行器列表标题。 */
+  function refreshHostedRunnerHeadings(roots: Iterable<Element>): void {
+    if (!pages.includes('actions') || !/^\/[^/]+\/[^/]+\/actions\/runners\/?$/.test(host.location.pathname)) return
+    const selector = '[data-listview-item-title-container] > h4'
+    const candidates = new Set<Element>()
+    for (const root of roots) {
+      if (!root.isConnected) continue
+      const heading = root.closest(selector)
+      if (heading) candidates.add(heading)
+      for (const child of root.querySelectorAll(selector)) candidates.add(child)
+      // 列表标题可能先插入空节点，之后才收到文本；由 aria-labelledby 反向找依赖它的列表。
+      if (root.id) {
+        for (const list of doc.querySelectorAll('[data-listview-component="items-list"]')) {
+          if (list.getAttribute('aria-labelledby')?.split(/\s+/).includes(root.id)) {
+            for (const child of list.querySelectorAll(selector)) candidates.add(child)
+          }
+        }
+      }
+    }
+    for (const heading of candidates) {
+      if (isHostedRunnerHeading(heading) && heading.parentElement && !insideSkipped(heading.parentElement)) walk(heading, 'translate')
+    }
   }
 
   /**
@@ -1091,9 +1263,32 @@ export function createTranslator(options: TranslatorOptions): Translator {
         return source.replace(/^(\s*)Edit(?=\s+\S)/, (_, space: string) => space + verb)
       }
     }
+    // 参与者名称可由应用或团队自定义；只翻译关联原生删除按钮的提示前缀。
+    if (
+      pages.includes('repo-settings') &&
+      /^\/[^/]+\/[^/]+\/settings\/(?:actions\/)?rules\/[^/]+\/?$/.test(host.location.pathname) &&
+      parent?.matches('[data-telemetry-action="settings.actor_list.remove"] + [data-component="Tooltip"]') &&
+      parent.children.length === 0 &&
+      parent.id &&
+      parent.previousElementSibling?.getAttribute('aria-labelledby')?.split(/\s+/).includes(parent.id) &&
+      /^\s*Delete\s+\S.{0,199}\s*$/.test(source)
+    ) {
+      const exact = matcher.contextual(source, pages).find(([selector]) => parent.matches(selector))?.[1]
+      const verb = translate('Delete')
+      if (exact !== undefined || verb !== undefined) {
+        contextualNodes.add(node)
+        return exact ?? source.replace(/^(\s*)Delete(?=\s+\S)/, (_, space: string) => space + verb)
+      }
+    }
     const translated = translate(source)
     if (translated !== undefined || !matcher.hasContextual(pages)) {
-      if (translated !== undefined && isIssueDescriptionHint(node, source)) contextualNodes.add(node)
+      if (
+        translated !== undefined &&
+        (isIssueDescriptionHint(node, source) ||
+          isIssueTemplateContentHint(node, source) ||
+          (parent?.closest('h4') && isHostedRunnerHeading(parent.closest('h4')!)))
+      )
+        contextualNodes.add(node)
       else contextualNodes.delete(node)
       return translated
     }
@@ -1126,7 +1321,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
       const parent = node.parentElement
       const hintRegion = parent && placeholderRegionOf(parent)
       const formHint =
-        hintRegion && (isAdvisoryDescriptionHint(node, source) || isIssueDescriptionHint(node, source)) && isOuterIgnoredRoot(hintRegion)
+        hintRegion &&
+        (isAdvisoryDescriptionHint(node, source) || isIssueDescriptionHint(node, source) || isIssueTemplateContentHint(node, source)) &&
+        isOuterIgnoredRoot(hintRegion)
       if (parent && insideSkipped(parent) && !formHint) restoreSource(node, source)
       else applyText(node, source, false)
     }
@@ -1655,9 +1852,706 @@ export function createTranslator(options: TranslatorOptions): Translator {
   // ---------- 属性 ----------
 
   const packageCopyControls = new Set<Element>()
+  const packageCopySources = new WeakMap<Element, Map<string, string>>()
   const packageCopyAttributeNames = ['aria-label', 'data-copy-feedback'] as const
+  const markdownCopyControls = new Set<Element>()
+  const issueKeywordTooltips = new Set<Element>()
+  const issueKeywordSelector = 'span.issue-keyword.tooltipped[aria-label]'
+  const markdownCopySources = new WeakMap<Element, Map<string, string>>()
+  const markdownCopySelector = 'clipboard-copy.ClipboardButton.js-clipboard-copy[role="button"][value]'
+  const markdownCopyLabels = new Set(['Copy', 'Copy code', 'Copy code to clipboard', 'Copied!'])
+  const markdownCopyExitSelector = EXIT_SELECTORS.filter(selector => selector !== '.notranslate').join(', ')
+  const markdownClampControls = new Map<Element, Text>()
+  const collapsedCodeHiddenLineLabels = new Map<Element, Text>()
+  const actionsAnnotationLabels = new Map<Element, Text>()
+  const hovercardFormBlanks = new Map<Element, Text>()
+  const diffReactionLabels = new Map<Element, Text>()
+  const diffReactionButtons = new Map<Element, Element>()
+  const searchResultHeadings = new Map<Element, Text>()
+  const markdownUiLabels = new Map<Element, Text>()
+  const rulesetRefFilters = new Map<Element, Text>()
+  const rulesetRefFilterSelector = '.ref-selector-button-text-container > [class*="RefSelectorText__"]'
+  const dashboardReleaseReadMoreLabels = new Map<Element, Text>()
+  const markdownClampSelector =
+    'details[data-clamped-content-rest] > summary, details[data-clamped-content-rest] > button[data-clamped-content-collapse]'
+  const collapsedCodeHiddenLinesSelector = 'details[data-collapsible-code-hidden][data-total-lines][data-hidden-lines] > summary'
   const copilotCodeBlocks = new Map<Element, { texts: Set<Text>; attributes: Set<Element> }>()
   const codeBlockUiAttributes = ['aria-label', 'title', 'data-visible-text', 'data-copy-feedback'] as const
+
+  /** 等待换屏时保留旧屏片段；同页面类型的不同路由也不能因 spinner 变动还原英文。 */
+  function retainsNativeLabel(node: Text): boolean {
+    return node.isConnected && preserveNavigationText(node)
+  }
+
+  /** 固定原生片段单独记账；结构失效、页面切换或节点复用时立即恢复。 */
+  function syncNativeLabel(
+    labels: Map<Element, Text>,
+    element: Element,
+    node: Text | null,
+    translator: (source: string) => string | undefined = translate
+  ): void {
+    const previous = labels.get(element)
+    if (previous && previous !== node) {
+      if (retainsNativeLabel(previous)) return
+      bilingual.forget(previous)
+      translatedValues.delete(previous)
+      records.restoreText(previous)
+      labels.delete(element)
+    }
+    if (!node) return
+    labels.set(element, node)
+    const source = sourceOf(node)
+    if (source === CONTESTED) return
+    const translated = translator(source)
+    if (translated !== undefined) writeTranslation(node, source, translated)
+    else restoreSource(node, source)
+  }
+
+  /** 合并变动范围后才查找原生片段，避免代码虚拟滚动逐行扫描。 */
+  function nativeLabelScopes(
+    elements: Iterable<Element>,
+    hardSkip: string,
+    resolve: (element: Element) => Element = element => element
+  ): Set<Element> {
+    const roots = new Set(elements)
+    const scopes = new Set<Element>()
+    for (const element of roots) {
+      let covered = false
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (roots.has(parent)) {
+          covered = true
+          break
+        }
+      }
+      if (covered || !element.isConnected) continue
+      const scope = resolve(element)
+      if (!scope.closest(hardSkip)) scopes.add(scope)
+    }
+    return scopes
+  }
+
+  /** 只翻译原生结果模板，不能把 query 交给会合并空白或翻译同形词的通用匹配器。 */
+  function translateSearchResultHeading(source: string): string | undefined {
+    for (const prefix of ['Results for', 'Loading AI resources for']) {
+      if (!source.startsWith(prefix + ' ')) continue
+      const translated = translate(prefix + ' {}')
+      return translated?.replace('{}', () => source.slice(prefix.length + 1))
+    }
+    const counted = /^(\d[\d.,]*[kKMB]?) (results?) for ([\s\S]*)$/.exec(source)
+    if (!counted) return undefined
+    const translated = translate(counted[1] + ' ' + counted[2] + ' for {}')
+    return translated?.replace('{}', () => counted[3]!)
+  }
+
+  function refreshSearchResultHeadings(elements: Iterable<Element>): void {
+    const candidates = new Set(searchResultHeadings.keys())
+    const activeHere = pages.includes('search') && /^\/search\/?$/.test(host.location.pathname)
+    if (activeHere) {
+      for (const scope of nativeLabelScopes(elements, SEARCH_RESULT_HEADING_HARD_SKIP_SELECTOR)) {
+        if (safeMatches(scope, SEARCH_RESULT_HEADING_SELECTOR)) candidates.add(scope)
+        for (const heading of scope.querySelectorAll(SEARCH_RESULT_HEADING_SELECTOR)) candidates.add(heading)
+      }
+    }
+    for (const heading of candidates) {
+      const node = heading.firstChild
+      const valid =
+        activeHere &&
+        heading.isConnected &&
+        safeMatches(heading, SEARCH_RESULT_HEADING_SELECTOR) &&
+        !heading.closest(SEARCH_RESULT_HEADING_HARD_SKIP_SELECTOR) &&
+        node === heading.lastChild &&
+        isTextNode(node)
+      // 连 bare query 也跟踪：Type 等查询不能被其他界面词条误译。
+      syncNativeLabel(searchResultHeadings, heading, valid && isTextNode(node) ? node : null, translateSearchResultHeading)
+    }
+  }
+
+  /** 发行版动态的 Read more 位于用户可写的 Markdown 中，只放行发行版卡片的原生发行版链接。 */
+  function isDashboardReleaseCard(card: Element): boolean {
+    if (!safeMatches(card, DASHBOARD_RELEASE_CARD_SELECTOR)) return false
+    try {
+      const metadata = JSON.parse(card.getAttribute('data-hydro-view') ?? 'null') as {
+        payload?: { feed_card?: { card_type?: unknown } }
+      } | null
+      return typeof metadata?.payload?.feed_card?.card_type === 'string' && /release/i.test(metadata.payload.feed_card.card_type)
+    } catch {
+      return false
+    }
+  }
+
+  /** 合并拉取请求动态中的正文展开链接。 */
+  function isDashboardMergedPullRequestCard(card: Element): boolean {
+    if (!safeMatches(card, DASHBOARD_RELEASE_CARD_SELECTOR)) return false
+    try {
+      const metadata = JSON.parse(card.getAttribute('data-hydro-view') ?? 'null') as {
+        payload?: { feed_card?: { card_type?: unknown } }
+      } | null
+      return metadata?.payload?.feed_card?.card_type === 'MERGED_PULL_REQUEST'
+    } catch {
+      return false
+    }
+  }
+
+  function dashboardReleaseReadMoreNode(link: Element): Text | null {
+    if (!safeMatches(link, DASHBOARD_RELEASE_READ_MORE_SELECTOR) || link.closest(HARD_SKIP_SELECTOR)) return null
+    const nodes = new Set<Text>(childTexts(link))
+    for (const child of link.querySelectorAll('*')) {
+      for (const node of childTexts(child)) nodes.add(node)
+    }
+    const visibleNodes = [...nodes].filter(node => !node.parentElement?.closest('svg') && NON_SPACE_RE.test(records.peekText(node)))
+    return visibleNodes.length === 1 && normalizeText(records.peekText(visibleNodes[0]!)) === 'Read more' ? visibleNodes[0]! : null
+  }
+
+  function isDashboardReleaseReadMoreLink(link: Element): boolean {
+    if (!dashboardReleaseReadMoreNode(link)) return false
+    try {
+      const target = new URL(link.getAttribute('href') ?? '', host.location.href)
+      return target.origin === host.location.origin && DASHBOARD_RELEASE_PATH_RE.test(target.pathname)
+    } catch {
+      return false
+    }
+  }
+
+  function isDashboardMergedPullRequestReadMoreLink(link: Element): boolean {
+    if (!safeMatches(link, 'a[data-hovercard-type="pull_request"]') || !dashboardReleaseReadMoreNode(link)) return false
+    try {
+      const click = JSON.parse(link.getAttribute('data-hydro-click') ?? 'null') as {
+        payload?: { click_target?: unknown }
+      } | null
+      const target = new URL(link.getAttribute('href') ?? '', host.location.href)
+      return (
+        click?.payload?.click_target === 'pull_request_body' &&
+        target.origin === host.location.origin &&
+        DASHBOARD_MERGED_PULL_REQUEST_PATH_RE.test(target.pathname)
+      )
+    } catch {
+      return false
+    }
+  }
+
+  function refreshDashboardReleaseReadMore(elements: Iterable<Element>): void {
+    const candidates = new Set(dashboardReleaseReadMoreLabels.keys())
+    const activeHere = pages.includes('dashboard') && /^\/(?:dashboard|dashboard-feed|feed)?\/?$/.test(host.location.pathname)
+    if (activeHere) {
+      for (const element of elements) {
+        const card = element.closest(DASHBOARD_RELEASE_CARD_SELECTOR)
+        if (card) {
+          if (isDashboardReleaseCard(card) || isDashboardMergedPullRequestCard(card)) {
+            for (const link of card.querySelectorAll(DASHBOARD_RELEASE_READ_MORE_SELECTOR)) candidates.add(link)
+          }
+        } else {
+          for (const candidate of element.querySelectorAll(DASHBOARD_RELEASE_CARD_SELECTOR)) {
+            if (!isDashboardReleaseCard(candidate) && !isDashboardMergedPullRequestCard(candidate)) continue
+            for (const link of candidate.querySelectorAll(DASHBOARD_RELEASE_READ_MORE_SELECTOR)) candidates.add(link)
+          }
+        }
+      }
+    }
+    for (const link of candidates) {
+      const card = link.closest(DASHBOARD_RELEASE_CARD_SELECTOR)
+      const releaseCard = !!card && isDashboardReleaseCard(card)
+      const mergedPullRequestCard = !!card && isDashboardMergedPullRequestCard(card)
+      const valid =
+        activeHere &&
+        link.isConnected &&
+        !!card &&
+        !!link.closest('.markdown-body') &&
+        ((releaseCard && isDashboardReleaseReadMoreLink(link)) || (mergedPullRequestCard && isDashboardMergedPullRequestReadMoreLink(link)))
+      syncNativeLabel(dashboardReleaseReadMoreLabels, link, valid ? dashboardReleaseReadMoreNode(link) : null)
+    }
+  }
+
+  /** 规则列表的 All 过滤器复用分支名容器，只处理这个固定选项，具体分支名仍受保护。 */
+  function refreshRulesetRefFilters(elements: Iterable<Element>): void {
+    const candidates = new Set(rulesetRefFilters.keys())
+    const activeHere = pages.includes('repo-settings') && /^\/[^/]+\/[^/]+\/settings\/rules\/?$/.test(host.location.pathname)
+    const hardSkip = '.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR
+    if (activeHere) {
+      for (const scope of nativeLabelScopes(elements, hardSkip)) {
+        if (safeMatches(scope, rulesetRefFilterSelector)) candidates.add(scope)
+        for (const filter of scope.querySelectorAll(rulesetRefFilterSelector)) candidates.add(filter)
+      }
+    }
+    for (const filter of candidates) {
+      const node = filter.firstChild
+      const valid =
+        activeHere &&
+        filter.isConnected &&
+        safeMatches(filter, rulesetRefFilterSelector) &&
+        !filter.closest(hardSkip) &&
+        node === filter.lastChild &&
+        isTextNode(node)
+      syncNativeLabel(rulesetRefFilters, filter, valid && isTextNode(node) ? node : null, source =>
+        normalizeText(source) === 'All'
+          ? matcher.contextual(source, pages).find(([selector]) => selector === rulesetRefFilterSelector)?.[1]
+          : undefined
+      )
+    }
+  }
+
+  /** 只处理 Markdown 渲染器生成的提示标题和文件预览行号。 */
+  function refreshMarkdownUiLabels(elements: Iterable<Element>): void {
+    const candidates = new Set(markdownUiLabels.keys())
+    const issuePage = pages.includes('issues')
+    const selector = issuePage ? MARKDOWN_ALERT_TITLE_SELECTOR + ', ' + ISSUE_FILE_PREVIEW_LINE_SELECTOR : MARKDOWN_ALERT_TITLE_SELECTOR
+    const scopes = nativeLabelScopes(elements, HARD_SKIP_SELECTOR, element => element.closest(selector) ?? element)
+    for (const scope of scopes) {
+      if (safeMatches(scope, selector)) candidates.add(scope)
+      for (const label of scope.querySelectorAll(selector)) candidates.add(label)
+    }
+    for (const title of candidates) {
+      const alert = title.parentElement
+      const nodes = childTexts(title).filter(node => NON_SPACE_RE.test(records.peekText(node)))
+      const node = nodes.length === 1 ? nodes[0]! : null
+      const inBody = node !== null && title.isConnected && title.closest('.markdown-body') !== null && !title.closest(HARD_SKIP_SELECTOR)
+      let valid = false
+      if (inBody && title.children.length === 1) {
+        const source = normalizeText(records.peekText(node))
+        if (safeMatches(title, MARKDOWN_ALERT_TITLE_SELECTOR)) {
+          const kinds = Object.keys(MARKDOWN_ALERT_TITLES).filter(kind => alert?.classList.contains('markdown-alert-' + kind))
+          valid =
+            alert?.firstElementChild === title &&
+            kinds.length === 1 &&
+            safeMatches(title.firstElementChild!, 'svg.octicon[aria-hidden="true"]') &&
+            source === MARKDOWN_ALERT_TITLES[kinds[0]!]
+        } else {
+          valid =
+            issuePage &&
+            safeMatches(title, ISSUE_FILE_PREVIEW_LINE_SELECTOR) &&
+            safeMatches(title.firstElementChild!, 'a.commit-tease-sha[data-pjax][href*="/commit/"]') &&
+            !!alert?.nextElementSibling?.classList.contains('blob-wrapper-embedded') &&
+            ISSUE_FILE_PREVIEW_LINE_RE.test(source)
+        }
+      }
+      syncNativeLabel(markdownUiLabels, title, valid ? node : null)
+    }
+  }
+
+  /** 只翻译原生定位模板和已知策略警告；检查名、注释正文与 YAML 事件仍保持原文。 */
+  function refreshActionsAnnotationLabels(elements: Iterable<Element>): void {
+    const candidates = new Set(actionsAnnotationLabels.keys())
+    const activeHere = pages.includes('actions') && /^\/[^/]+\/[^/]+\/actions\/runs\/[1-9]\d*\/workflow\/?$/.test(host.location.pathname)
+    if (activeHere) {
+      for (const scope of nativeLabelScopes(elements, ACTIONS_ANNOTATION_HARD_SKIP_SELECTOR)) {
+        if (safeMatches(scope, ACTIONS_ANNOTATION_LABEL_SELECTOR)) candidates.add(scope)
+        for (const label of scope.querySelectorAll(ACTIONS_ANNOTATION_LABEL_SELECTOR)) candidates.add(label)
+      }
+    }
+    for (const label of candidates) {
+      const node = label.firstChild
+      const valid =
+        activeHere &&
+        label.isConnected &&
+        safeMatches(label, ACTIONS_ANNOTATION_LABEL_SELECTOR) &&
+        !label.closest(ACTIONS_ANNOTATION_HARD_SKIP_SELECTOR) &&
+        node === label.lastChild &&
+        isTextNode(node) &&
+        (label.classList.contains('annotation-title')
+          ? normalizeText(records.peekText(node)) === 'Workflow execution policy warning (evaluate mode)'
+          : /^Check (?:warning|failure|notice) on line \d+(?: to \d+)? in .+$/.test(normalizeText(records.peekText(node))))
+      syncNativeLabel(actionsAnnotationLabels, label, valid && isTextNode(node) ? node : null)
+    }
+  }
+
+  /** 新版文件差异内的评审反应控件位于受保护的差异表格里，正文是其兄弟节点。 */
+  function refreshDiffReactionLabels(elements: Iterable<Element>): void {
+    const candidates = new Set(diffReactionLabels.keys())
+    const activeHere = pages.includes('pulls') && /^\/[^/]+\/[^/]+\/pull\/[1-9]\d*\/(?:changes|files)(?:\/|$)/.test(host.location.pathname)
+    if (activeHere) {
+      for (const scope of nativeLabelScopes(elements, ACTIONS_ANNOTATION_HARD_SKIP_SELECTOR)) {
+        const container = scope.closest(DIFF_REACTION_CONTAINER_SELECTOR)
+        if (container)
+          for (const label of container.querySelectorAll('[role="toolbar"] > span[data-component="Tooltip"]')) candidates.add(label)
+        else for (const label of scope.querySelectorAll(DIFF_REACTION_TOOLTIP_SELECTOR)) candidates.add(label)
+      }
+    }
+    for (const label of candidates) {
+      const button = label.previousElementSibling
+      const node = label.firstChild
+      const comment = label.closest(
+        '[class*="ReviewThreadContainer__"][data-marker-navigation-comment-id][data-marker-navigation-comment-thread-id]'
+      )
+      const source = isTextNode(node) ? normalizeText(records.peekText(node)) : ''
+      const valid =
+        activeHere &&
+        label.isConnected &&
+        label.id !== '' &&
+        safeMatches(label, DIFF_REACTION_TOOLTIP_SELECTOR) &&
+        !label.closest(ACTIONS_ANNOTATION_HARD_SKIP_SELECTOR) &&
+        comment !== null &&
+        node === label.lastChild &&
+        source === 'React' &&
+        button !== null &&
+        safeMatches(button, 'button[data-component="IconButton"][aria-haspopup="true"]:has(svg.octicon-smiley)') &&
+        ['aria-labelledby', 'aria-describedby'].some(name => button.getAttribute(name)?.split(/\s+/).includes(label.id))
+      const previousButton = diffReactionButtons.get(label)
+      const previousLabel = diffReactionLabels.get(label)
+      if (!valid && previousLabel && retainsNativeLabel(previousLabel)) continue
+      if (previousButton && (!valid || previousButton !== button)) {
+        if (!(
+          navigationWrites?.has(previousButton) &&
+          records.ownAttribute(previousButton, 'aria-label', previousButton.getAttribute('aria-label'))
+        ))
+          records.restoreAttributes(previousButton, ['aria-label'])
+        diffReactionButtons.delete(label)
+      }
+      syncNativeLabel(
+        diffReactionLabels,
+        label,
+        valid && isTextNode(node) ? node : null,
+        text => matcher.contextual(text, pages).find(([selector]) => label.closest(selector))?.[1]
+      )
+      if (valid && button) {
+        diffReactionButtons.set(label, button)
+        translateAttribute(button, 'aria-label', button.getAttribute('aria-label'))
+      }
+    }
+  }
+
+  /** 议题悬浮卡片会把表单 h3 转成 p；只在服务端的议题摘要里识别独立空字段。 */
+  function hovercardFormBlankNode(em: Element): Text | null {
+    const node = em.firstChild
+    const paragraph = em.parentElement
+    const summary = paragraph?.parentElement
+    const root = summary?.parentElement?.parentElement
+    if (
+      !em.isConnected ||
+      em.localName !== 'em' ||
+      !isTextNode(node) ||
+      node !== em.lastChild ||
+      !FORM_BLANK_TEXTS.has(normalizeText(records.peekText(node))) ||
+      paragraph?.localName !== 'p' ||
+      paragraph.firstChild !== em ||
+      paragraph.lastChild !== em ||
+      paragraph.previousElementSibling?.localName !== 'p' ||
+      !summary?.classList.contains('markdown-body-short') ||
+      !root ||
+      em.closest('.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR)
+    )
+      return null
+    try {
+      const metadata = JSON.parse(root.firstElementChild?.getAttribute('data-hydro-view') ?? 'null')
+      if (metadata?.event_type !== 'issue-hovercard-hover') return null
+      const target = new URL(metadata.payload?.originating_url, host.location.href)
+      if (target.origin !== host.location.origin || !/^\/[^/]+\/[^/]+\/issues\/[1-9]\d*\/hovercard$/.test(target.pathname)) return null
+      const path = target.pathname.slice(0, -'/hovercard'.length)
+      if (![...root.querySelectorAll('a[href]')].some(link => new URL(link.getAttribute('href')!, host.location.href).pathname === path))
+        return null
+    } catch {
+      return null
+    }
+    return node
+  }
+
+  function refreshHovercardFormBlanks(elements: Iterable<Element>): void {
+    const candidates = new Set(hovercardFormBlanks.keys())
+    for (const scope of nativeLabelScopes(elements, '.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR)) {
+      const summary = scope.closest('.markdown-body-short')
+      if (summary) for (const em of summary.getElementsByTagName('em')) candidates.add(em)
+      else {
+        // 元数据与议题链接是摘要的兄弟节点；晚关联或恢复关联也要重新验证该卡片。
+        let card = scope
+        for (let parent: Element | null = scope; parent && parent !== doc.body; parent = parent.parentElement) {
+          if (parent.firstElementChild?.hasAttribute('data-hydro-view')) {
+            card = parent
+            break
+          }
+        }
+        for (const em of card.querySelectorAll('.markdown-body-short > p > em')) candidates.add(em)
+      }
+    }
+    for (const em of candidates) syncNativeLabel(hovercardFormBlanks, em, hovercardFormBlankNode(em))
+  }
+
+  /** 正文中的关闭关键词由 GitHub 生成提示；只翻译与相邻议题链接一致的属性。 */
+  function refreshIssueKeywordTooltips(elements: Iterable<Element>): void {
+    const candidates = new Set(issueKeywordTooltips)
+    for (const scope of nativeLabelScopes(elements, HARD_SKIP_SELECTOR)) {
+      if (safeMatches(scope, issueKeywordSelector)) candidates.add(scope)
+      const previous = (scope.closest('a.issue-link.js-issue-link') ?? scope).previousElementSibling
+      if (previous && safeMatches(previous, issueKeywordSelector)) candidates.add(previous)
+      for (const keyword of scope.querySelectorAll(issueKeywordSelector)) candidates.add(keyword)
+    }
+    for (const keyword of candidates) {
+      const current = keyword.getAttribute('aria-label')
+      if (navigationWrites?.has(keyword) && records.ownAttribute(keyword, 'aria-label', current)) continue
+      const source = records.attributeSource(keyword, 'aria-label', current)
+      const number = typeof source === 'string' ? /^This pull request closes issue #([1-9]\d*)\.$/.exec(source)?.[1] : undefined
+      const link = keyword.nextElementSibling
+      let valid = false
+      if (
+        number &&
+        keyword.isConnected &&
+        safeMatches(keyword, issueKeywordSelector) &&
+        keyword.closest('.markdown-body') &&
+        !keyword.closest(HARD_SKIP_SELECTOR) &&
+        link &&
+        safeMatches(link, 'a.issue-link.js-issue-link[data-hovercard-type="issue"][href][data-hovercard-url]') &&
+        link.textContent?.trim() === '#' + number
+      ) {
+        try {
+          const target = new URL(link.getAttribute('href')!, host.location.href)
+          const card = new URL(link.getAttribute('data-hovercard-url')!, host.location.href)
+          valid =
+            target.origin === host.location.origin &&
+            card.origin === target.origin &&
+            /^\/[^/]+\/[^/]+\/issues\/[1-9]\d*$/.test(target.pathname) &&
+            target.pathname.endsWith('/' + number) &&
+            card.pathname === target.pathname + '/hovercard'
+        } catch {
+          // 原生链接尚未完整关联时保持原文。
+        }
+      }
+      if (valid) {
+        issueKeywordTooltips.add(keyword)
+        translateAttribute(keyword, 'aria-label', current)
+      } else if (issueKeywordTooltips.delete(keyword)) records.restoreAttributes(keyword, ['aria-label'])
+    }
+  }
+
+  /** 高亮或纯文本代码块外壳自带 notranslate；只放行原生复制按钮的固定提示。 */
+  function translateMarkdownCopyControl(control: Element): void {
+    const container = control.parentElement
+    const highlight = container?.parentElement
+    const valid =
+      control.isConnected &&
+      safeMatches(control, markdownCopySelector) &&
+      container?.classList.contains('zeroclipboard-container') &&
+      highlight &&
+      safeMatches(highlight, '.highlight, .snippet-clipboard-content') &&
+      [...highlight.children].some(child => child.localName === 'pre') &&
+      !control.closest('pre, code') &&
+      !safeMatches(control, EXIT_SELECTOR) &&
+      !safeMatches(container, EXIT_SELECTOR) &&
+      // .notranslate 仅豁免此原生外壳；显式退出属性与所有外层退出标记继续生效。
+      !safeMatches(highlight, markdownCopyExitSelector) &&
+      !highlight.parentElement?.closest(HARD_SKIP_SELECTOR)
+    if (!valid) {
+      if (markdownCopyControls.delete(control)) records.restoreAttributes(control, packageCopyAttributeNames)
+      markdownCopySources.delete(control)
+      return
+    }
+    for (const name of packageCopyAttributeNames) {
+      const current = control.getAttribute(name)
+      if (current === null || (navigationWrites?.has(control) && records.ownAttribute(control, name, current))) continue
+      const raw = records.attributeSource(control, name, current)
+      if (raw === null || raw === CONTESTED) continue
+      // GitHub 缓存当前 aria-label，复制后再写回；本实例生成的译文回流时仍记住英文原文。
+      const source = markdownCopySources.get(control)?.get(raw) ?? raw
+      const desired = markdownCopyLabels.has(normalizeText(source)) ? (translate(source) ?? source) : source
+      if (desired !== current || desired !== source) {
+        records.writeAttribute(control, name, current, source, desired)
+        if (desired !== source) {
+          let generated = markdownCopySources.get(control)
+          if (!generated) markdownCopySources.set(control, (generated = new Map()))
+          generated.set(desired, source)
+        }
+      }
+    }
+    markdownCopyControls.add(control)
+  }
+
+  function refreshMarkdownCopyControls(elements: Iterable<Element>): void {
+    const candidates = new Set<Element>()
+    const scopes = new Set(elements)
+    for (const element of scopes) {
+      if (!element.isConnected) continue
+      let covered = false
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (scopes.has(parent)) {
+          covered = true
+          break
+        }
+      }
+      if (covered) continue
+      const skipped = element.closest(HARD_SKIP_SELECTOR)
+      if (
+        skipped &&
+        !(
+          safeMatches(skipped, '.highlight, .snippet-clipboard-content') &&
+          skipped.classList.contains('notranslate') &&
+          !safeMatches(skipped, markdownCopyExitSelector) &&
+          !skipped.parentElement?.closest(HARD_SKIP_SELECTOR)
+        )
+      )
+        continue
+      if (element.localName === 'clipboard-copy') candidates.add(element)
+      for (const control of element.querySelectorAll(markdownCopySelector)) candidates.add(control)
+    }
+    for (const control of candidates) translateMarkdownCopyControl(control)
+  }
+
+  /** MarkdownViewer 把这两个原生控件插在正文中；只处理固定标签与读屏模板。 */
+  function translateMarkdownClampControl(control: Element): void {
+    const details = control.parentElement
+    const middle = control.firstElementChild
+    const label = middle?.firstElementChild
+    const node = label?.firstChild
+    const summary = control.localName === 'summary'
+    const expected = summary ? 'Read more' : 'Collapse'
+    const dynamicHiddenLines = summary && isTextNode(node) && /^\d[\d,]* lines hidden$/.test(normalizeText(records.peekText(node)))
+    const valid =
+      control.isConnected &&
+      safeMatches(control, markdownClampSelector) &&
+      control === (summary ? details?.firstElementChild : details?.lastElementChild) &&
+      details?.closest('.markdown-body') &&
+      !control.closest(HARD_SKIP_SELECTOR) &&
+      control.children.length === 1 &&
+      middle?.localName === 'span' &&
+      middle.children.length === 2 &&
+      middle.lastElementChild?.localName === 'svg' &&
+      label?.localName === 'span' &&
+      !label.closest(HARD_SKIP_SELECTOR) &&
+      label.childNodes.length === 1 &&
+      isTextNode(node) &&
+      (normalizeText(records.peekText(node)) === expected || dynamicHiddenLines)
+    const previous = markdownClampControls.get(control)
+    if (previous && (!valid || previous !== node)) {
+      bilingual.forget(previous)
+      translatedValues.delete(previous)
+      records.restoreText(previous)
+      records.restoreAttributes(control, ['aria-label'])
+      markdownClampControls.delete(control)
+    }
+    if (!valid || !isTextNode(node)) return
+    markdownClampControls.set(control, node)
+    const source = sourceOf(node)
+    if (source !== CONTESTED) {
+      const translated = translate(source)
+      if (translated !== undefined) writeTranslation(node, source, translated)
+    }
+    const current = control.getAttribute('aria-label')
+    if (current === null || (navigationWrites?.has(control) && records.ownAttribute(control, 'aria-label', current))) return
+    const original = records.attributeSource(control, 'aria-label', current)
+    if (original === null || original === CONTESTED) return
+    const desired = applyAttributeRules(attributeRules, control, 'aria-label', original) ?? original
+    if (desired !== current || desired !== original) records.writeAttribute(control, 'aria-label', current, original, desired)
+  }
+
+  function refreshMarkdownClampControls(elements: Iterable<Element>): void {
+    const candidates = new Set<Element>()
+    const scopes = new Set<Element>()
+    const roots = new Set(elements)
+    for (const element of roots) {
+      let covered = false
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (roots.has(parent)) {
+          covered = true
+          break
+        }
+      }
+      if (covered) continue
+      if (!element.isConnected || element.closest(HARD_SKIP_SELECTOR)) continue
+      scopes.add(element.closest('details[data-clamped-content-rest]') ?? element)
+    }
+    for (const scope of scopes) {
+      let covered = false
+      for (let parent = scope.parentElement; parent; parent = parent.parentElement) {
+        if (scopes.has(parent)) {
+          covered = true
+          break
+        }
+      }
+      if (covered) continue
+      for (const control of scope.querySelectorAll(markdownClampSelector)) candidates.add(control)
+    }
+    for (const control of candidates) translateMarkdownClampControl(control)
+  }
+
+  /** GitHub 的代码片段折叠标签位于 .notranslate 代码容器中；只放行带原生行数元数据的摘要标签。 */
+  function translateCollapsedCodeHiddenLineLabel(summary: Element): void {
+    const details = summary.parentElement
+    const label = summary.lastElementChild
+    const node = label?.firstChild
+    const hiddenLines = details?.getAttribute('data-hidden-lines')
+    const totalLines = details?.getAttribute('data-total-lines')
+    const sourceText = isTextNode(node) ? normalizeText(records.peekText(node)) : ''
+    const match = /^(\d[\d,]*) lines hidden$/.exec(sourceText)
+    const count = match ? Number(match[1]!.replaceAll(',', '')) : NaN
+    const valid =
+      summary.isConnected &&
+      safeMatches(summary, collapsedCodeHiddenLinesSelector) &&
+      summary.localName === 'summary' &&
+      details?.firstElementChild === summary &&
+      /^\d+$/.test(hiddenLines ?? '') &&
+      /^\d+$/.test(totalLines ?? '') &&
+      count === Number(hiddenLines) &&
+      count > 0 &&
+      Number(totalLines) > count &&
+      summary.children.length === 2 &&
+      summary.firstElementChild?.localName === 'svg' &&
+      summary.firstElementChild.getAttribute('aria-hidden') === 'true' &&
+      label?.localName === 'span' &&
+      label.childNodes.length === 1 &&
+      isTextNode(node) &&
+      !!details.closest('.snippet-clipboard-content') &&
+      !!details.closest('.markdown-body, .comment-body') &&
+      !details.closest('[translate="no"], [contenteditable=""], [contenteditable="true"], [data-gcn-ignore]')
+    const previous = collapsedCodeHiddenLineLabels.get(summary)
+    if (previous && (!valid || previous !== node)) {
+      bilingual.forget(previous)
+      translatedValues.delete(previous)
+      records.restoreText(previous)
+      collapsedCodeHiddenLineLabels.delete(summary)
+    }
+    if (!valid || !isTextNode(node)) return
+    collapsedCodeHiddenLineLabels.set(summary, node)
+    const source = sourceOf(node)
+    if (source === CONTESTED) return
+    const translated = translate(source)
+    if (translated !== undefined) writeTranslation(node, source, translated)
+  }
+
+  function refreshCollapsedCodeHiddenLineLabels(elements: Iterable<Element>): void {
+    const candidates = new Set<Element>()
+    for (const element of elements) {
+      if (!element.isConnected) continue
+      if (element.classList.contains('markdown-body') || element.classList.contains('comment-body')) {
+        for (const snippet of element.querySelectorAll('.snippet-clipboard-content')) {
+          for (const details of snippet.querySelectorAll('details[data-collapsible-code-hidden]')) {
+            const summary = details.firstElementChild
+            if (summary) candidates.add(summary)
+          }
+        }
+      } else if (element.classList.contains('snippet-clipboard-content')) {
+        for (const details of element.querySelectorAll('details[data-collapsible-code-hidden]')) {
+          const summary = details.firstElementChild
+          if (summary) candidates.add(summary)
+        }
+      } else if (element.localName === 'details' && element.hasAttribute('data-collapsible-code-hidden')) {
+        const summary = element.firstElementChild
+        if (summary) candidates.add(summary)
+      } else if (element.localName === 'summary' && element.parentElement?.localName === 'details') {
+        candidates.add(element)
+      } else if (element.localName === 'span' && element.parentElement?.localName === 'summary') {
+        candidates.add(element.parentElement)
+      }
+    }
+    for (const summary of collapsedCodeHiddenLineLabels.keys()) {
+      if (!summary.isConnected || candidates.has(summary)) translateCollapsedCodeHiddenLineLabel(summary)
+    }
+    for (const summary of candidates) translateCollapsedCodeHiddenLineLabel(summary)
+  }
+
+  function refreshCollapsedCodeHiddenLineLabelsFromMutations(mutations: readonly MutationRecord[]): void {
+    const candidates = new Set<Element>()
+    const addCandidate = (node: Node): void => {
+      if (node.nodeType !== ELEMENT_NODE) return
+      const element = node as Element
+      if (
+        element.localName === 'details' ||
+        element.localName === 'summary' ||
+        element.localName === 'span' ||
+        element.classList.contains('snippet-clipboard-content')
+      )
+        candidates.add(element)
+    }
+    for (const mutation of mutations) {
+      addCandidate(mutation.target)
+      for (const node of mutation.addedNodes) addCandidate(node)
+    }
+    refreshCollapsedCodeHiddenLineLabels(candidates)
+  }
 
   /** 只放行 Copilot 原生代码块的固定操作；语言名、生成的 Markdown 和代码仍受保护。 */
   function translateCopilotCodeBlock(figure: Element): void {
@@ -1770,19 +2664,39 @@ export function createTranslator(options: TranslatorOptions): Translator {
     for (const figure of scope.querySelectorAll('figure[aria-labelledby]')) translateCopilotCodeBlock(figure)
   }
 
-  /** 软件包安装命令中的原生复制按钮只放行固定反馈属性，命令、摘要和 value 始终不翻译。 */
+  function isRunnerRegistrationPage(): boolean {
+    return pages.includes('repo-settings') && /^\/[^/]+\/[^/]+\/settings\/actions\/runners\/new\/?$/.test(host.location.pathname)
+  }
+
+  /** 软件包与自托管运行器命令只放行原生复制按钮的固定反馈属性，命令、for 和 value 始终不翻译。 */
   function translatePackageCopyControl(control: Element): void {
+    if (control.isConnected && navigationWrites?.has(control)) return
     const code = control.closest('code')
     const feedback = control.nextElementSibling
+    const commandId = control.getAttribute('for')
+    const command =
+      commandId?.startsWith('clipboard-copy-content-') || commandId === 'self-hosted-yaml' ? doc.getElementById(commandId) : null
+    const runner =
+      isRunnerRegistrationPage() &&
+      code !== null &&
+      safeMatches(code, 'code.f6.p-0.lh-default') &&
+      ((commandId?.startsWith('clipboard-copy-content-') &&
+        code.closest('.js-actions-runner-windows-instructions, .js-actions-runner-unix-instructions') !== null) ||
+        (commandId === 'self-hosted-yaml' &&
+          code.closest('.js-actions-runner-instructions') !== null &&
+          command?.childNodes.length === 1 &&
+          isTextNode(command.firstChild))) &&
+      command?.localName === 'span' &&
+      command.parentElement === control
+    const packageCommand =
+      pages.includes('packages') && /^\/[^/]+\/[^/]+\/pkgs\/[^/]+\/.+/.test(host.location.pathname) && control.hasAttribute('value')
     const valid =
       control.isConnected &&
-      pages.includes('packages') &&
-      /^\/[^/]+\/[^/]+\/pkgs\/[^/]+\/.+/.test(host.location.pathname) &&
+      (packageCommand || runner) &&
       control.localName === 'clipboard-copy' &&
       control.classList.contains('CopyBlock') &&
       control.getAttribute('data-view-component') === 'true' &&
       control.getAttribute('role') === 'button' &&
-      control.hasAttribute('value') &&
       code !== null &&
       control.parentElement?.localName === 'span' &&
       control.parentElement.parentElement === code &&
@@ -1793,22 +2707,34 @@ export function createTranslator(options: TranslatorOptions): Translator {
       (code.parentElement === null || closestSkipped(code.parentElement) === null)
     if (!valid) {
       if (packageCopyControls.delete(control)) records.restoreAttributes(control, packageCopyAttributeNames)
+      packageCopySources.delete(control)
       return
     }
     for (const name of packageCopyAttributeNames) {
       const current = control.getAttribute(name)
       if (current === null || (navigationWrites?.has(control) && records.ownAttribute(control, name, current))) continue
-      const source = records.attributeSource(control, name, current)
-      if (source === CONTESTED || source === null) continue
-      const desired = /^(?:Copy|Copied!)$/.test(normalizeText(source)) ? (translate(source) ?? source) : source
-      if (desired !== current || desired !== source) records.writeAttribute(control, name, current, source, desired)
+      const raw = records.attributeSource(control, name, current)
+      if (raw === CONTESTED || raw === null) continue
+      // 复制组件会缓存译后的反馈并写回标签；只接受本实例生成的译文回流。
+      const source = packageCopySources.get(control)?.get(raw) ?? raw
+      const allowed = runner ? /^(?:Copy text|Copied!)$/ : /^(?:Copy|Copied!)$/
+      const desired = allowed.test(normalizeText(source)) ? (translate(source) ?? source) : source
+      if (desired !== current || desired !== source) {
+        records.writeAttribute(control, name, current, source, desired)
+        if (desired !== source) {
+          let generated = packageCopySources.get(control)
+          if (!generated) packageCopySources.set(control, (generated = new Map()))
+          generated.set(desired, source)
+        }
+      }
     }
     packageCopyControls.add(control)
   }
 
   function translatePackageCopyControls(scope: Element): void {
     if (scope.localName === 'clipboard-copy') translatePackageCopyControl(scope)
-    if (!pages.includes('packages') || scope.closest('.markdown-body, .comment-body, ' + EXIT_SELECTOR)) return
+    if ((!pages.includes('packages') && !isRunnerRegistrationPage()) || scope.closest('.markdown-body, .comment-body, ' + EXIT_SELECTOR))
+      return
     for (const control of scope.getElementsByTagName('clipboard-copy')) translatePackageCopyControl(control)
   }
 
@@ -2059,6 +2985,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
   /** 判断元素并处理其属性；返回 FILTER_REJECT 表示跳过子树 */
   function inspect(element: Element, mode: WalkMode): number {
     const localName = element.localName
+    if (localName === 'div' && (element.classList.contains('markdown-body') || element.classList.contains('comment-body')))
+      refreshCollapsedCodeHiddenLineLabels([element])
     if (localName === 'figure') translateCopilotCodeBlock(element)
     const attributes = element.attributes
     let ignored = tagMatches(ignore, element, localName)
@@ -2071,9 +2999,15 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (TRANSLATABLE.has(name) || (name === 'href' && attributeRules.has(name))) (found ??= []).push(name, attribute.value)
       else if (MIRROR.has(name)) mirrored = true
     }
-    const featurePreviewDescription = ignored && isFeaturePreviewDescription(element)
-    if (featurePreviewDescription) featurePreviewDescriptions.add(element)
-    if (ignored && !isScanningUiCodeLabel(element) && !isDependabotWorkflowName(element) && !featurePreviewDescription) {
+    const nativeMarkdownUi = ignored && isNativeMarkdownUi(element)
+    if (nativeMarkdownUi) nativeMarkdownBlocks.add(element)
+    if (
+      ignored &&
+      !isScanningUiCodeLabel(element) &&
+      !isDependabotWorkflowName(element) &&
+      !isHostedRunnerHeading(element) &&
+      !nativeMarkdownUi
+    ) {
       if (mode === 'retranslate') restoreSubtree(element)
       applyRootRules(element)
       const placeholder = placeholderNode(element)
@@ -2083,6 +3017,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       translateEditorPlaceholders(element)
       // 正文里的表单空字段照常翻译
       if (safeMatches(element, FORM_BODY_SELECTOR)) translateFormBlanks(element)
+      if (element.classList.contains('markdown-body-short')) refreshHovercardFormBlanks([element])
       // 遍历走到的忽略区域根都是最外层的：命中标签区域时其中的默认标签照常翻译
       if (labelsEnabled && elementMatches(labelIndex, element)) translateLabelRoot(element)
       rejectedPending?.push(element)
@@ -2149,6 +3084,13 @@ export function createTranslator(options: TranslatorOptions): Translator {
    */
   function walkReentries(scope: Element, mode: WalkMode): void {
     translateCopilotCodeBlocks(scope)
+    refreshIssueKeywordTooltips([scope])
+    refreshMarkdownCopyControls([scope])
+    refreshMarkdownClampControls([scope])
+    refreshDashboardReleaseReadMore([scope])
+    refreshActionsAnnotationLabels([scope])
+    refreshDiffReactionLabels([scope])
+    refreshMarkdownUiLabels([scope])
     if (!scope.firstElementChild) return
     // 安全扫描的警报块在 .js-file-line-container 内，与代码行相邻；只找语义明确的 aside。
     if (pages.includes('security')) {
@@ -2266,11 +3208,21 @@ export function createTranslator(options: TranslatorOptions): Translator {
     if (!root) return
     beginRound()
     for (const control of [...packageCopyControls]) translatePackageCopyControl(control)
+    for (const control of [...markdownCopyControls]) translateMarkdownCopyControl(control)
+    for (const control of [...markdownClampControls.keys()]) translateMarkdownClampControl(control)
     rejudgeContextualNodes()
     walk(root, mode)
     for (const figure of [...copilotCodeBlocks.keys()]) translateCopilotCodeBlock(figure)
     refreshAuditDetails([root])
     refreshDiscussionAdminIdentities([root])
+    refreshActionsAnnotationLabels([])
+    refreshDiffReactionLabels([])
+    refreshHovercardFormBlanks([])
+    refreshIssueKeywordTooltips([])
+    refreshSearchResultHeadings([root])
+    refreshRulesetRefFilters([root])
+    refreshDashboardReleaseReadMore([root])
+    refreshMarkdownUiLabels([])
     endRound()
   }
 
@@ -2414,7 +3366,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
       // 诊断消息可能晚于 aside 的标题/按钮插入；:has() 此时才使整块具备重入资格。
       if (pages.includes('security') && element.localName === 'aside' && isReentry(element, true)) walkTree(element, 'translate')
     }
-    refreshFeaturePreviewDescriptions([...changed.keys(), ...reshaped])
+    refreshNativeMarkdownUi([...changed.keys(), ...reshaped, ...rewritten])
+    refreshHostedRunnerHeadings([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     for (const element of changed.keys()) translateCopilotCodeBlocks(element)
     for (const element of reshaped) translateCopilotCodeBlocks(element)
     for (const figure of [...copilotCodeBlocks.keys()]) translateCopilotCodeBlock(figure)
@@ -2422,6 +3375,17 @@ export function createTranslator(options: TranslatorOptions): Translator {
     refreshDependabotCheckSummaries([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     refreshDiscussionAdminIdentities([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     refreshSubIssueActionTooltips([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshMarkdownCopyControls([...roots, ...changed.keys(), ...reshaped])
+    refreshMarkdownClampControls([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshCollapsedCodeHiddenLineLabelsFromMutations(mutations)
+    refreshActionsAnnotationLabels([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshDiffReactionLabels([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshHovercardFormBlanks([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshIssueKeywordTooltips([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshSearchResultHeadings([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshRulesetRefFilters([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshDashboardReleaseReadMore([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshMarkdownUiLabels([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     endRound()
   }
 
@@ -2456,6 +3420,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
       }
     }
     for (const control of [...packageCopyControls]) translatePackageCopyControl(control)
+    for (const control of [...markdownCopyControls]) translateMarkdownCopyControl(control)
+    for (const control of [...markdownClampControls.keys()]) translateMarkdownClampControl(control)
     restoreTrackedTimeFallbacks()
     for (const placeholder of [...editorPlaceholders]) translateEditorPlaceholder(placeholder)
     for (const fragment of [...pullCheckSummaryFragments]) {
@@ -2640,7 +3606,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
   function elementState(element: Element): 'inside' | 'root' | 'open' {
     const parent = element.parentElement
     if (parent !== null && insideSkipped(parent) && !isReentryHere(element)) return 'inside'
-    return elementMatches(ignore, element) && !isFeaturePreviewDescription(element) ? 'root' : 'open'
+    return elementMatches(ignore, element) && !isNativeMarkdownUi(element) ? 'root' : 'open'
   }
 
   function isSkippedElement(element: Element): boolean {
@@ -2674,6 +3640,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
    * 先做不查选择器的判断：忽略区域里的变动种子都会走到这里
    */
   function placeholderNode(region: Element): Text | null {
+    const templateHint = issueTemplateHintNode(region)
+    if (templateHint) return templateHint
     const first = region.firstChild
     let node: Node | null | undefined
     let selector: string
@@ -2710,6 +3678,10 @@ export function createTranslator(options: TranslatorOptions): Translator {
   function translatePlaceholder(node: Text): void {
     const source = sourceOf(node)
     if (source === CONTESTED) return
+    if (isIssueTemplateContentHint(node, source)) {
+      applyText(node, source, false)
+      return
+    }
     const region = node.parentElement?.parentElement
     const advisory = region && safeMatches(region, ADVISORY_DESCRIPTION_HINT_SELECTOR)
     const description = region && safeMatches(region, ISSUE_DESCRIPTION_HINT_SELECTOR) && soleDescriptionHint(region) === node.parentElement
@@ -2736,6 +3708,45 @@ export function createTranslator(options: TranslatorOptions): Translator {
       safeMatches(region, ISSUE_DESCRIPTION_HINT_SELECTOR) &&
       !safeMatches(region, EXIT_SELECTOR)
     )
+  }
+
+  /** 模板编辑器空预览的原生提示；有用户 Markdown、其他节点或退出标记时不放行。 */
+  function issueTemplateHintNode(region: Element): Text | null {
+    if (
+      !pages.includes('issues') ||
+      !/^\/[^/]+\/[^/]+\/issues\/templates\/edit\/?$/.test(host.location.pathname) ||
+      !safeMatches(region, 'form.js-template-form .preview-section > .comment-body.markdown-body') ||
+      safeMatches(region, EXIT_SELECTOR)
+    )
+      return null
+    const preview = region.firstElementChild
+    const hint = preview?.firstElementChild
+    if (
+      !preview ||
+      preview !== region.lastElementChild ||
+      !safeMatches(preview, 'div.js-template-content-preview') ||
+      !hint ||
+      hint !== preview.lastElementChild ||
+      !safeMatches(hint, 'span.color-fg-muted') ||
+      preview.closest(EXIT_SELECTOR) ||
+      hint.closest(EXIT_SELECTOR)
+    )
+      return null
+    for (const [container, child] of [
+      [region, preview],
+      [preview, hint]
+    ] as const) {
+      for (const sibling of container.childNodes) {
+        if (sibling !== child && !(isTextNode(sibling) && !NON_SPACE_RE.test(sibling.data))) return null
+      }
+    }
+    const node = withSoleText(hint)?.firstChild
+    return isTextNode(node) && normalizeText(records.peekText(node)) === 'No template content.' ? node : null
+  }
+
+  function isIssueTemplateContentHint(node: Text, source: string): boolean {
+    const region = node.parentElement?.parentElement?.parentElement
+    return normalizeText(source) === 'No template content.' && !!region && issueTemplateHintNode(region) === node
   }
 
   /** 新建公告表单的固定帮助段落；相同原文出现在作者正文或别的表单时不放行。 */
@@ -3089,7 +4100,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
   /** 元素自身或祖先中最近的忽略区域（只看忽略规则）；元素位于其中的重新进入区域内时返回 null */
   function ignoredRegion(element: Element): Element | null {
     let region = ignore.selector ? closestOf(element, ignore.selector) : null
-    while (region && isFeaturePreviewDescription(region)) {
+    while (region && isNativeMarkdownUi(region)) {
       region = region.parentElement && closestOf(region.parentElement, ignore.selector)
     }
     if (!region) return null
@@ -3105,7 +4116,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
    * 位于合并区域内时所在区域随之重算（不能再整段合并；区域内没有写入时同样）
    */
   function restoreIfWritten(region: Element): void {
-    if (isFeaturePreviewDescription(region)) return
+    if (isNativeMarkdownUi(region)) return
     if (hasRecordsWithin(region)) {
       restoreSubtree(region)
       inline.noteRewritten(region)
@@ -3158,7 +4169,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
   /** 区域内新命中忽略规则的部分还原（整段合并的区域不能再合并时）；区域根自身命中时整个区域还原 */
   function restoreIgnoredWithin(region: Element): void {
     if (!ignore.selector) return
-    if (elementMatches(ignore, region) && !isFeaturePreviewDescription(region)) {
+    if (elementMatches(ignore, region) && !isNativeMarkdownUi(region)) {
       restoreSubtree(region)
       return
     }
@@ -3168,7 +4179,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     } catch {
       return
     }
-    for (const element of found) if (!isFeaturePreviewDescription(element)) restoreSubtree(element)
+    for (const element of found) if (!isNativeMarkdownUi(element)) restoreSubtree(element)
   }
 
   /**
@@ -3377,6 +4388,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
       compileIgnore()
       timeText.attach()
       doc.addEventListener(TIME_UPDATED_EVENT, restoreUpgradedTimeFallback, true)
+      doc.addEventListener('auto-check-start', onAutoCheckValidity, true)
+      doc.addEventListener('auto-check-error', onAutoCheckValidity, true)
       bilingual.attach()
       walkDocument('translate')
       syncTitle()
@@ -3398,6 +4411,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
       doc.defaultView?.removeEventListener('click', onPickedClick)
       timeText.detach()
       doc.removeEventListener(TIME_UPDATED_EVENT, restoreUpgradedTimeFallback, true)
+      doc.removeEventListener('auto-check-start', onAutoCheckValidity, true)
+      doc.removeEventListener('auto-check-error', onAutoCheckValidity, true)
       bilingual.detach()
       restoreTrackedTimeFallbacks(true)
       timeFallbackRefs.clear()
@@ -3409,6 +4424,27 @@ export function createTranslator(options: TranslatorOptions): Translator {
       for (const nodes of auditDetailsTables.values()) for (const node of nodes) records.restoreText(node)
       for (const placeholder of editorPlaceholders) restoreSubtree(placeholder)
       for (const link of dependabotCheckLinks) restoreSubtree(link)
+      for (const control of packageCopyControls) {
+        records.restoreAttributes(control, packageCopyAttributeNames)
+        packageCopySources.delete(control)
+      }
+      for (const control of markdownCopyControls) {
+        records.restoreAttributes(control, packageCopyAttributeNames)
+        markdownCopySources.delete(control)
+      }
+      for (const keyword of issueKeywordTooltips) records.restoreAttributes(keyword, ['aria-label'])
+      for (const [control, node] of markdownClampControls) {
+        records.restoreText(node)
+        records.restoreAttributes(control, ['aria-label'])
+      }
+      for (const node of collapsedCodeHiddenLineLabels.values()) records.restoreText(node)
+      for (const node of actionsAnnotationLabels.values()) records.restoreText(node)
+      for (const node of hovercardFormBlanks.values()) records.restoreText(node)
+      for (const node of diffReactionLabels.values()) records.restoreText(node)
+      for (const node of searchResultHeadings.values()) records.restoreText(node)
+      for (const node of rulesetRefFilters.values()) records.restoreText(node)
+      for (const node of markdownUiLabels.values()) records.restoreText(node)
+      for (const button of diffReactionButtons.values()) records.restoreAttributes(button, ['aria-label'])
       for (const state of copilotCodeBlocks.values()) {
         for (const node of state.texts) {
           bilingual.forget(node)
@@ -3425,9 +4461,21 @@ export function createTranslator(options: TranslatorOptions): Translator {
       pullCheckSummaryFragments.clear()
       dependabotCheckLinks.clear()
       packageVersionBadges.clear()
-      featurePreviewDescriptions.clear()
+      nativeMarkdownBlocks.clear()
       editorPlaceholders.clear()
       packageCopyControls.clear()
+      markdownCopyControls.clear()
+      issueKeywordTooltips.clear()
+      markdownClampControls.clear()
+      collapsedCodeHiddenLineLabels.clear()
+      actionsAnnotationLabels.clear()
+      hovercardFormBlanks.clear()
+      diffReactionLabels.clear()
+      diffReactionButtons.clear()
+      searchResultHeadings.clear()
+      rulesetRefFilters.clear()
+      dashboardReleaseReadMoreLabels.clear()
+      markdownUiLabels.clear()
       copilotCodeBlocks.clear()
       translatedValues = new WeakMap()
       inline.reset()
@@ -3477,7 +4525,25 @@ export function createTranslator(options: TranslatorOptions): Translator {
     checkLocation,
 
     beginNavigation() {
-      if (active) navigating = true
+      if (!active) return
+      navigating = true
+      // 这些片段按精确路由放行；同页面类型内切换路径也要保留其旧屏译文。
+      navigationWrites ??= new WeakSet()
+      for (const node of contextualNodes) if (records.ownText(node)) navigationWrites.add(node)
+      for (const labels of [
+        actionsAnnotationLabels,
+        diffReactionLabels,
+        hovercardFormBlanks,
+        searchResultHeadings,
+        dashboardReleaseReadMoreLabels,
+        markdownUiLabels,
+        rulesetRefFilters
+      ]) {
+        for (const node of labels.values()) if (records.ownText(node)) navigationWrites.add(node)
+      }
+      for (const button of diffReactionButtons.values()) if (records.translatedAttributes(button) > 0) navigationWrites.add(button)
+      for (const keyword of issueKeywordTooltips) if (records.translatedAttributes(keyword) > 0) navigationWrites.add(keyword)
+      for (const control of packageCopyControls) if (records.translatedAttributes(control) > 0) navigationWrites.add(control)
     },
 
     endNavigation() {
@@ -3490,6 +4556,20 @@ export function createTranslator(options: TranslatorOptions): Translator {
       if (pendingPageRefresh && !refreshed) retranslate()
       pendingPageRefresh = false
       flushMutations()
+      // 同一页面类型内跨路由不会触发全量重译；换屏结束后仍要重判这些按路径放行的片段。
+      beginRound()
+      rejudgeContextualNodes()
+      refreshActionsAnnotationLabels([])
+      refreshDiffReactionLabels([])
+      refreshHovercardFormBlanks([])
+      refreshIssueKeywordTooltips([])
+      refreshSearchResultHeadings([])
+      refreshRulesetRefFilters([])
+      refreshDashboardReleaseReadMore([])
+      refreshMarkdownUiLabels([])
+      for (const control of [...packageCopyControls]) translatePackageCopyControl(control)
+      endRound()
+      syncTitle()
     },
 
     flush: flushMutations,

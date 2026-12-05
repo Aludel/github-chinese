@@ -79,6 +79,22 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     ],
     misses: ['More than a few results']
   },
+  {
+    hits: [
+      ['1 ai resource', '1 个 AI 资源'],
+      ['1.2k ai resources', '1.2k 个 AI 资源'],
+      ['2 AI resources', '2 个 AI 资源']
+    ],
+    misses: ['many ai resources', '1 other resource']
+  },
+  {
+    hits: [
+      ['Exclude Markdown', '排除 Markdown'],
+      ['Exclude C++', '排除 C++'],
+      ['Exclude setube/github-chinese', '排除 setube/github-chinese']
+    ],
+    misses: ['exclude Markdown', 'ExcludeMarkdown']
+  },
   // 耗时（数字与单位之间加空格）
   {
     hits: [
@@ -156,6 +172,29 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['pypi type']
   },
   // 代码结果
+  {
+    hits: [
+      ['Hiding 12 files with identical content.', '已隐藏 12 个内容相同的文件。'],
+      ['Hiding 1 file with identical content.', '已隐藏 1 个内容相同的文件。'],
+      ['Hiding 1,234 files with identical content.', '已隐藏 1,234 个内容相同的文件。']
+    ],
+    misses: ['Hiding many files with identical content.', 'Hiding 12 files with identical content']
+  },
+  {
+    hits: [
+      ['+1 more file with the same content', '+1 个内容相同的文件'],
+      ['+3 more files with the same content', '+3 个内容相同的文件'],
+      ['+1,234 more files with the same content', '+1,234 个内容相同的文件']
+    ],
+    misses: ['+many more files with the same content', '+3 more files with the same content.']
+  },
+  {
+    hits: [
+      ['Status: 429 Message:', '状态：429 消息：'],
+      ['Status: 503 Message:', '状态：503 消息：']
+    ],
+    misses: ['Status: many Message:', 'Status: 4290 Message:', 'Status: 429 Message']
+  },
   {
     hits: [
       ['Show 3 more matches', '再显示 3 处匹配'],
@@ -339,6 +378,14 @@ describe('search 静态词条', () => {
     ['Number of interactions', '交互数'],
     ['Parent hash', '父提交哈希'],
     ['Exclude archived', '排除已存档'],
+    ['Show all files', '显示所有文件'],
+    [
+      'Only showing a subset of file paths with this content. Refine your search to see more.',
+      '仅显示部分包含此内容的文件路径。请缩小搜索范围以查看更多。'
+    ],
+    ['Try one of the tips below to find more discussions', '可尝试以下提示查找更多讨论'],
+    ['Try one of the tips below to find more issues', '可尝试以下提示查找更多议题'],
+    ['Try searching for repositories instead?', '改为搜索存储库？'],
     ['Copy full commit hash', '复制完整提交哈希'],
     ['Sign in to search code on GitHub', '登录 GitHub 以搜索代码'],
     // 原文没有逗号，改语序，不加逗号
@@ -393,6 +440,7 @@ describe('search 页面词条', () => {
     ['Best match', '最佳匹配'],
     ['Most stars', '星标最多'],
     ['Filter by', '筛选条件'],
+    ['Exclude', '排除'],
     // 窄屏类型选择前的名词标签，同 discussions、marketplace
     ['Filter:', '筛选器：'],
     ['not', '不含'],

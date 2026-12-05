@@ -185,6 +185,7 @@ const base = {
 
     // 导入存储库（/new/import）
     'Import your project to GitHub': '将你的项目导入到 GitHub',
+    'URL must not be blank': 'URL 不能为空',
     'Import all the files, including revision history, from another version control system.':
       '从其他版本控制系统导入所有文件，包括修订历史记录。',
     'Import all the files, including the revision history, from another version control system.':
@@ -213,6 +214,10 @@ const base = {
     'Your existing repository': '你的现有存储库',
 
     // 导入进度（/:owner/:repo/import）
+    'We found an error during import': '导入过程中发生错误',
+    'We recommend restarting the import process, but if you are still having trouble': '我们建议重新开始导入流程；如果仍遇到问题',
+    'We recommend restarting the import process, but if you are still having trouble.': '我们建议重新开始导入流程；如果仍遇到问题。',
+    'Error Details': '错误详情',
     'Your import will begin shortly…': '导入即将开始…',
     'Your import will begin shortly...': '导入即将开始...',
     'Preparing your new repository': '正在准备你的新存储库',
@@ -629,6 +634,20 @@ const base = {
     [/^Forking ([\w.-]+\/[\w.-]+)$/, '正在复刻 $1'],
     // 导入
     [/^Updating branches and (\d+) commit authors?(…|\.\.\.)$/, '正在更新分支和 $1 个提交作者$2'],
+    [
+      /^(?:Job: "([^"]+)" Step: "([^"]+)": )?Failed to clone source: Clone error: Cloning into bare repository '([^']+)'(…|\.\.\.)\s*fatal: unable to access '([^']+)': Could not resolve host: ([^\s*]+)(?:\s*\*\*This could be due to IP allowlisting on the source\.\*\*|\s*This could be due to IP allowlisting on the source\.)?$/,
+      (_, job, step, path, ellipsis, url, host) =>
+        (job ? '作业“' + job + '”步骤“' + step + '”：' : '') +
+        '无法克隆源存储库：克隆错误：正在克隆到裸存储库“' +
+        path +
+        '”' +
+        ellipsis +
+        ' 严重错误：无法访问“' +
+        url +
+        '”：无法解析主机：' +
+        host +
+        '。这可能是源站 IP 允许列表造成的。'
+    ],
     [
       /^No source repositories were detected at (\S+)\. Please check the URL and try again\.$/,
       '在 $1 未检测到源存储库。请检查 URL 后重试。'

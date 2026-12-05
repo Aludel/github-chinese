@@ -36,6 +36,11 @@ const SECTIONS: Readonly<Record<string, string>> = {
  */
 export default {
   static: {
+    'CodeQL 2.27.5/6 improves precision and updates bundled JDK': 'CodeQL 2.27.5/6 提高精確度並更新隨附的 JDK',
+    'GitHub Copilot server-to-server authentication is now generally available': 'GitHub Copilot 伺服器對伺服器驗證現已正式推出',
+    'Pull request Overview updates for comments and reviews': '拉取請求概觀頁的留言與審查更新',
+    'Copilot code review: Dependency vulnerability and license compliance scans': 'Copilot 程式碼審查：相依性弱點與授權合規掃描',
+    'Focused issue timeline in public preview': '聚焦議題時間軸現已開放公開預覽',
     'Deprecating redirect URI fragments for OAuth and GitHub Apps': '淘汰 OAuth 與 GitHub 應用程式的重新導向 URI 片段',
     'Automation and more in GitHub Copilot for JetBrains': '適用於 JetBrains 的 GitHub Copilot 新增自動化等功能',
     'GitHub Code Quality enablement and disablement fixes': 'GitHub 程式碼品質啟用與停用問題修正',
@@ -43,6 +48,11 @@ export default {
     'Billing usage report API limited to the past 24 months': '帳單使用量報告 API 現在僅支援查詢過去 24 個月',
     'Usage reports now include a user ID column': '使用量報告現已包含使用者 ID 欄',
     'pull_request_target enforcement begins December 2': 'pull_request_target 強制執行將於 12 月 2 日開始',
+    'Copilot usage metrics API adds user pull request activity': 'Copilot 使用量指標 API 新增使用者拉取請求活動資料',
+    'GitHub Copilot in VS Code, November 2026 releases': 'GitHub Copilot 在 VS Code 中的 2026 年 11 月版本更新',
+    'Repository code coverage view is now in public preview': '儲存庫程式碼涵蓋率檢視現已開放公開預覽',
+    'Billing contact email verification is now available': '帳單聯絡電子郵件驗證現已推出',
+    'New GitHub Apps and OAuth apps require expiring user tokens': '新的 GitHub 應用程式和 OAuth 應用程式必須使用會到期的使用者權杖',
     // 仪表板上下文切换
     'Switch dashboard context': '切換儀表板帳號',
     // 新版首页侧栏：上下文区域的读屏名称（切换菜单、常用存储库图标的读屏名称见 scoped）
@@ -93,6 +103,8 @@ export default {
     'Enables rich diffs of Jupyter Notebooks in pull requests': '啟用拉取請求中 Jupyter Notebook 的豐富差異檢視',
     'Note: commenting on rich diff views of notebooks is not yet supported': '注意：目前尚不支援在 Notebook 豐富差異檢視中留言',
     'New Pull Requests Overview': '新的拉取請求概觀',
+    'Try the new focused issue timeline that keeps comments and key events together. Find issues and pull requests that mention the issue in Mentioned in, and open Activity to search and filter the full issue history.':
+      '試用新的精簡議題時間軸，集中顯示留言與關鍵事件。在「提及此議題」中尋找提及該議題的議題和拉取請求，開啟「活動」即可搜尋和篩選完整的議題歷程。',
     'Try the new pull request landing page, which replaces Conversation, and is designed to help you gain context faster and understand what actions you need to take next.':
       '試用新的拉取請求首頁。它取代「對話」，旨在協助你更快了解上下文，並掌握下一步需要執行的動作。',
     'Feature enabling the new Files Changed Page': '啟用新的已變更檔案頁面',

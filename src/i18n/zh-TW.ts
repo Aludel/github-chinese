@@ -186,6 +186,7 @@ export default {
 
   purifySection: '淨化設定',
   purifySearch: '淨化搜尋',
+  searchDropdownOptimization: '搜尋下拉面板最佳化',
   purifyBuiltin: '內建規則',
   contributeRules: '貢獻規則',
   customRules: '自訂規則',

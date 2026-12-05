@@ -121,6 +121,10 @@ export default {
     'Local machine': '本機電腦',
     'New chat session': '新增聊天工作階段',
     'New remote session': '新增遠端工作階段',
+    'Control your CLI sessions from the web via copilot --remote.': '透過 copilot --remote 從網頁控制 CLI 工作階段。',
+    'You have not created any sessions yet. Click': '你尚未建立任何工作階段。點選',
+    'to learn more about --remote or': '瞭解 --remote 或點選',
+    'to start a free trial of Copilot cloud agent.': '開始免費試用 Copilot 雲端代理。',
     'Runs on GitHub-managed compute.': '在 GitHub 管理的運算資源上執行。',
     'Runs on a user-managed device — Copilot CLI or an IDE-embedded client (VS Code / JetBrains).':
       '在使用者管理的裝置上執行——Copilot CLI 或內嵌於 IDE 的用戶端 (VS Code / JetBrains)。',
@@ -167,6 +171,27 @@ export default {
     'Task cannot start in Sandbox': '任務無法在沙箱中開始',
     'Go back and try again from the previous page.': '返回上一頁再試一次。',
     'Go back to Automations': '返回自動化',
+    // 儲存庫自動化清單與執行記錄
+    'Collapse Automations': '摺疊自動化',
+    'Set up automations that run on a schedule or in response to events like new issues or updated pull requests.':
+      '設定依排程執行或回應新增議題、拉取請求更新等事件的自動化。',
+    'Learn more about automations': '瞭解自動化',
+    'Create automation': '建立自動化',
+    'Repository has no commits yet': '儲存庫尚無提交',
+    'Automations need a base branch to run, so they’re unavailable until the repository has at least one commit.':
+      '自動化需要基底分支才能執行，因此儲存庫至少有一次提交後才能使用。',
+    "Related automations that can share context, build on each other's work and improve themselves in response to feedback":
+      '相關自動化可以共用內容、在彼此的工作基礎上繼續推進，並根據意見回應改進自身',
+    'No automation groups in this repository': '此儲存庫沒有自動化群組',
+    'All automations': '所有自動化',
+    'No automations in this repository': '此儲存庫沒有自動化',
+    'Automation runs': '自動化執行',
+    'Track automation progress and review results.': '追蹤自動化進度並檢視結果。',
+    'Search or filter runs': '搜尋或篩選執行',
+    'No automation runs yet': '尚無自動化執行',
+    'Runs started by the automations in this repository will appear here.': '此儲存庫中自動化啟動的執行將顯示在這裡。',
+    'No runs match your search': '沒有符合搜尋條件的執行',
+    'Try a different search, or clear it to see every run.': '嘗試其他搜尋條件，或清除搜尋以檢視所有執行。',
     'Chat is only available for Cloud sessions. Choose a repository to create a task.': '聊天僅適用於雲端工作階段。選擇儲存庫以建立任務。',
     'Submission error': '送出錯誤',
     'Startup may already have reached the environment. Restarting may send the first message again.':
@@ -670,6 +695,9 @@ export default {
     NEW: '新',
     Unsupported: '不支援',
     Automation: '自動化',
+    Automations: '自動化',
+    Runs: '執行',
+    Groups: '群組',
     Mode: '模式',
     Interactive: '互動式',
     Autopilot: '自動駕駛',
@@ -837,12 +865,17 @@ export default {
     composerRule([
       /^(.+) could not be attached\. Text and PDF files must be (.+) or smaller, and you can attach up to (\d+) text, PDF, or image files at a time\.$/,
       '無法附加 $1。文字和 PDF 檔案不得超過 $2，且一次最多可附加 $3 個文字、PDF 或圖片檔案。'
-    ])
+    ]),
+    [/^(\d[\d,]*) runs?$/, '$1 次執行']
   ],
   // 存档确认对话框（agent-sessions 的 ArchiveConfirmationDialog，正文是 Primer Dialog.Body 的直接子节点）：
   // 仅存档为“文字、{' '} 空格、<strong>Completed</strong>、文字”，有打开的拉取请求时空格在第一段文字末尾。
   // 标签页名由 <strong> 突出，原文无引号，整句翻译后中文之间不留空格
   inline: [
+    [
+      'You have not created any sessions yet. Click {} to learn more about --remote or {} to start a free trial of Copilot cloud agent.',
+      '你尚未建立任何工作階段。點選{}瞭解 --remote，或點選{}開始免費試用 Copilot 雲端代理。'
+    ],
     [
       'This session will be removed from your active sessions. You can find and restore it anytime from the {} tab in My sessions.',
       '此工作階段將從你使用中的工作階段移除。你可以隨時在我的工作階段頁面的{}分頁中找到並還原它。'

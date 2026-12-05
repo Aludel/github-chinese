@@ -163,7 +163,7 @@ export default {
     'Help us improve GitHub Actions': '協助我們改善 GitHub 動作',
     'Tell us how to make GitHub Actions work better for you with three quick questions.':
       '透過三個簡短問題告訴我們如何讓 GitHub 動作更適合你。',
-    'Codespaces Prebuilds': '程式碼空間預先建置',
+    'Showing all prebuild configuration runs.': '顯示所有 Dev Environment Prebuilds',
     'Showing all prebuild configuration runs for Codespaces. Learn about': '顯示程式碼空間所有預先建置設定的執行。瞭解',
     'prebuilding your codespaces.': '如何預先建置程式碼空間。',
     'Run duration': '執行時間',
@@ -182,6 +182,7 @@ export default {
     'Are you sure you want to permanently delete this workflow run?': '確定要永久刪除此工作流程執行嗎？',
     'Yes, delete this workflow run': '是，刪除此工作流程執行',
     'Workflow run deleted successfully.': '已刪除工作流程執行。',
+    'You have successfully requested the workflow to be cancelled.': '已要求取消工作流程。',
     'Loading workflow run delete warning': '正在載入工作流程執行的刪除警告',
     'Invalid workflow run delete warning response': '工作流程執行的刪除警告回應無效',
     'The following pull request may not be able to be merged if this run is deleted:': '刪除此執行後，下列拉取請求可能無法合併：',

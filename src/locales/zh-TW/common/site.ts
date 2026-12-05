@@ -302,7 +302,10 @@ export default {
       '組織升級為 GitHub 企業版的作業已開始但尚未完成。請返回結帳頁面完成或取消升級。',
     'checkout page': '結帳頁面',
     // 表单提交失败的通用提示
-    'Validation failed': '驗證失敗'
+    'Validation failed': '驗證失敗',
+    'Verifying…': '驗證中…',
+    'Verifying...': '驗證中...',
+    'Name must include at least one alphanumeric character.': '名稱至少須包含一個英文字母或數字。'
   },
   regexp: [
     // React 应用错误页标签页标题：Error 503

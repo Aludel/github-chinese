@@ -238,6 +238,9 @@ export default {
 
     // 代码结果（登录后）
     'Files with identical content are grouped together.': '內容相同的檔案已歸為一組。',
+    'Only showing a subset of file paths with this content. Refine your search to see more.':
+      '僅顯示含有此內容的部分檔案路徑。請縮小搜尋範圍以查看更多。',
+    'Show all files': '顯示所有檔案',
     'Hide these extra files instead': '改為隱藏這些重複檔案',
     'This file contains': '此檔案另有',
     'not shown.': '未顯示。',
@@ -286,6 +289,9 @@ export default {
     Hash: '雜湊',
     Symbol: '符號',
     Location: '所在地',
+    Exclude: '排除',
+    'Results for {}': '{} 的搜尋結果',
+    'Loading AI resources for {}': '正在載入 {} 的 AI 資源',
 
     // 结果条目：Opened + 时间、posted + 时间、Last updated + 时间（Updated、committed 由 common 收录）；
     // 议题、拉取请求的 open 作「建立」，讨论的 posted 作「發表於」
@@ -318,6 +324,9 @@ export default {
     // 结果数（含 1.2B 这类缩写）
     [/^(\d[\d.,]*[kKMB]?) (results?|files?)$/, (_, count, kind) => countLabel(count, kind)],
     [/^More than (\d[\d.,]*[kKMB]?) (results?|files?)$/, (_, count, kind) => `超過 ${countLabel(count, kind)}`],
+    [/^(\d[\d.,]*[kKMB]?) (?:ai|AI) resources?$/, '$1 個 AI 資源'],
+    // 側欄排除按鈕的整段提示；語言、儲存庫和路徑值保持原樣。
+    [/^Exclude (.+)$/, '排除 $1'],
     // 耗时：React 把「 (」「210」「 」「ms」「)」拆成相邻文本节点，拼接后为 (210 ms)；数字与单位之间加空格：（210 毫秒）
     [/^\((\d+(?:\.\d+)?) ?(ms|s)\)$/, (_, amount, unit) => `（${amount} ${unit === 'ms' ? '毫秒' : '秒'}）`],
     // 排序按钮：「Sort by: 」「Best match」拼接
@@ -342,6 +351,10 @@ export default {
     // 软件包结果
     [new RegExp(`^(${Object.keys(PACKAGE_TYPES).join('|')}) type$`), (_, type) => PACKAGE_TYPES[type] ?? type],
     // 代码结果
+    [/^Hiding (\d[\d,]*) files? with identical content\.$/, '已隱藏 $1 個內容相同的檔案。'],
+    [/^\+(\d[\d,]*) more files? with the same content$/, '+$1 個內容相同的檔案'],
+    // Blankslate 错误信息中的状态码及服务端消息保持原值。
+    [/^Status: (\d{3}) Message:(.*)$/, '狀態：$1 訊息：$2'],
     [/^Show (\d[\d,]*) more match(?:es)?$/, '再顯示 $1 個相符項目'],
     [/^This file contains (\d[\d,]*) more match(?:es)? not shown\.$/, '此檔案另有 $1 個相符項目未顯示。'],
     [/^See all (\d[\d,]*) match(?:es)? in the full file$/, '查看完整檔案中的全部 $1 個相符項目'],
@@ -367,8 +380,15 @@ export default {
     LANGUAGE_NAME,
     // 头部搜索框按钮显示的当前查询（占位文字带 kbd，不忽略）；高亮层与尺寸层由全局忽略规则处理
     '#qb-input-query:not(:has(kbd))',
+    // AI 搜尋標題包含使用者查詢，由原生標題處理保留查詢的大小寫、空格與語法。
+    'div[class*="ResultsHeader__"] > h2#search-results-count[data-component="Heading"]',
+    'div[class*="ResultsHeader__"] > span[aria-hidden="true"][class*="ResultsHeading__"]',
     // 搜索建议中的限定符取值（state:open 的 open 等，及存储库名、用户名）
     '[data-type="filter-item"] .ActionListItem-label'
+  ],
+  contextual: [
+    // 结果计数后的存储库范围令牌；查询、路径、结果正文中的 in 保持原样。
+    ['[class*="resultCountWrapper__"] > [class*="filterTokenWrapper__"]', { in: '位於' }]
   ],
   attributeRules: [
     // 结果中语言名的无障碍名称：Vue language → Vue 語言（语言名原样）

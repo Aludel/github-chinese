@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accelerateImages: false,
   failover: false,
   purifySearch: true,
+  searchDropdownOptimization: true,
   purifyBuiltin: true,
   autoLoad: false,
   autoLoadScopes: DEFAULT_AUTO_LOAD_SCOPES,

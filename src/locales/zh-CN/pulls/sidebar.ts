@@ -33,6 +33,13 @@ function reviewingText(requested: string | undefined, completed: string | undefi
  */
 export default {
   static: {
+    'You and other collaborators with write access to this repository': '你和其他具有此存储库写入访问权限的协作者',
+    'can still leave comments': '仍可发表评论',
+    'that others can see': '供其他人查看',
+    'that others can see.': '供其他人查看。',
+    "Optionally, choose a reason for locking that others can see. Learn more about when it's appropriate to":
+      '可选择其他人可见的锁定原因。了解何时适合',
+    'Too heated': '争论过激',
     // 审查者
     'Request review': '请求审查',
     'Reviewers whose approvals may not affect merge requirements': '其批准可能不影响合并要求的审查者',
@@ -192,6 +199,7 @@ export default {
   },
   regexp: [
     // 审查者提示
+    [/^Code owner of (\d[\d,]*) files? in this pull request$/, '此拉取请求中 $1 个文件的代码所有者'],
     [new RegExp(`^Awaiting requested review from ${LOGIN}$`), '正在等待 $1 的审查'],
     [new RegExp(`^Awaiting requested review from ${TEAM}$`), '正在等待 $1 的审查'],
     [new RegExp(`^${LOGIN} is a code owner automatically assigned from ${TEAM}$`), '$1 是从 $2 自动分配的代码所有者'],

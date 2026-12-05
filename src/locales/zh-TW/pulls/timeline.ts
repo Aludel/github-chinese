@@ -107,6 +107,9 @@ export default {
     'Repository owner deleted a comment from': '儲存庫擁有者刪除了以下使用者的一則留言'
   },
   scoped: {
+    'has been requested to review': '已被請求審查',
+    'ready-for-review': '可供審查',
+    'left comments': '留下了留言',
     created: '建立了',
     // 审查（时间线头部）
     'approved these changes': '核准了這些變更',

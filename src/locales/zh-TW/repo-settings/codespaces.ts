@@ -1,5 +1,14 @@
 import type { PageDictionary } from '../../../core/types'
 
+const REGIONS: Readonly<Record<string, string>> = {
+  'US East': '美國東部',
+  'Southeast Asia': '東南亞',
+  'Europe West': '歐洲西部',
+  'US West': '美國西部',
+  Australia: '澳洲'
+}
+const REGION_SOURCE = Object.keys(REGIONS).join('|')
+
 /**
  * 存储库设置 · 代码空间：预生成配置列表、新建 / 编辑预生成配置（触发器、区域可用性、模板历史记录、
  * 失败通知、高级选项）。
@@ -10,6 +19,8 @@ export default {
   static: {
     // 列表
     'Prebuild configuration created': '已建立預先建置設定',
+    'Prebuild configuration updated': '已更新預先建置設定',
+    'Prebuild workflow run triggered': '已觸發預先建置工作流程執行',
     'Prebuild configuration deleted': '已刪除預先建置設定',
     "There was a problem saving your prebuild configuration: Branch can't be blank": '儲存預先建置設定時發生錯誤：分支不能為空白',
     'There was a problem saving your prebuild configuration:': '儲存預先建置設定時發生錯誤：',
@@ -89,6 +100,10 @@ export default {
     'Hide advanced options': '隱藏進階選項'
   },
   scoped: {
+    'Available in': '可用區域',
+    Cancelled: '已取消',
+    'Queued...': '已排入佇列...',
+    'Queued…': '已排入佇列…',
     // 排程触发条件：「Days」下拉框的选项是 Weekdays、Every day 与星期名，作「星期」；「Times」作「時間」
     Scheduled: '排程',
     Days: '星期',
@@ -108,6 +123,16 @@ export default {
   },
   regexp: [
     // 范本历史记录：保留的版本数
-    [/^(\d+) versions?$/, '$1 個版本']
+    [/^(\d+) versions?$/, '$1 個版本'],
+    [/^(\d+) regions?$/, '$1 個區域'],
+    // 區域彙總以單一文字節點顯示；只翻譯已知區域名稱，保留分隔符與順序。
+    [
+      new RegExp(`^(?:${REGION_SOURCE})(?: • (?:${REGION_SOURCE}))+$`),
+      text =>
+        text
+          .split(' • ')
+          .map(region => REGIONS[region] ?? region)
+          .join(' • ')
+    ]
   ]
 } satisfies PageDictionary

@@ -155,6 +155,10 @@ export function translateTitleText(
     }
   }
   const segments = title.split(TITLE_SEPARATOR)
+  if (/^\/git-guides\/?$/.test(pathname) && normalizeText(segments[0] ?? '') === 'Git') {
+    const translated = translate('Git Guides')
+    if (translated) return [translated, ...segments.slice(1)].join(TITLE_SEPARATOR)
+  }
   // 系统 Dependabot 工作流的名称固定；同名的普通工作流仍受用户内容标题规则保护。
   if (
     /^\/[^/]+\/[^/]+\/actions\/workflows\/dependabot\/dependabot-updates\/?$/.test(pathname) &&

@@ -357,6 +357,7 @@ export default {
     'Commit choice': '提交方式',
     'Processing your files…': '正在处理文件…',
     'Uploads are disabled.': '上传已禁用。',
+    'Add some files to include in this commit.': '请添加要包含在此次提交中的文件。',
     'File uploads require push access to this repository.': '上传文件需要此存储库的推送权限。',
     'Learn more about pull requests.': '了解拉取请求。'
   },

@@ -70,6 +70,8 @@ export interface Settings extends AccelerateSettings {
   readonly failover: boolean
   /** 搜索净化：搜索结果中命中屏蔽规则的直接隐藏（规则见 searchBlockRulesItem，处理见 core/search-purify） */
   readonly purifySearch: boolean
+  /** 搜索下拉面板优化：显示搜索限定符助手，并将最近与存储库建议改为紧凑胶囊布局 */
+  readonly searchDropdownOptimization: boolean
   /** 内置屏蔽规则（见 shared/search-block-builtin）：与自定义的屏蔽规则一起用 */
   readonly purifyBuiltin: boolean
   /** 自动加载：「加载更多」按钮、分页列表的下一页在接近页面底部时自动加载（范围见 autoLoadScopes，处理见 core/auto-load） */
@@ -129,6 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accelerateImages: false,
   failover: false,
   purifySearch: true,
+  searchDropdownOptimization: true,
   purifyBuiltin: true,
   autoLoad: false,
   autoLoadScopes: DEFAULT_AUTO_LOAD_SCOPES,
@@ -212,6 +215,7 @@ export function mergeSettings(stored: unknown, previousScopes?: unknown): Settin
     accelerateImages: pickBoolean('accelerateImages', DEFAULT_SETTINGS.accelerateImages),
     failover: pickBoolean('failover', DEFAULT_SETTINGS.failover) || value.accelerateSource === 'auto',
     purifySearch: pickBoolean('purifySearch', DEFAULT_SETTINGS.purifySearch),
+    searchDropdownOptimization: pickBoolean('searchDropdownOptimization', DEFAULT_SETTINGS.searchDropdownOptimization),
     purifyBuiltin: pickBoolean('purifyBuiltin', DEFAULT_SETTINGS.purifyBuiltin),
     autoLoad: pickBoolean('autoLoad', DEFAULT_SETTINGS.autoLoad),
     autoLoadScopes: sanitizeAutoLoadScopes(value.autoLoadScopes),

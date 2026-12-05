@@ -1884,7 +1884,10 @@ const REGEXP_CASES: readonly RegExpCase[] = [
       ['Type: True/false', '类型：真/假']
     ],
     misses: ['Type: Date']
-  }
+  },
+  // 沿用的规则集手动添加与数字项删除提示
+  { hits: [['Add manually: 000', '手动添加：000']], misses: ['Added manually: 000'] },
+  { hits: [['Delete 1,000', '删除 1,000']], misses: ['Deletes 1,000'] }
 ]
 
 /** 合并进来的存储库设置规则集词典，顺序与 org-settings.ts 的合并顺序一致 */

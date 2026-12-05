@@ -210,6 +210,9 @@ export default {
     'Learn more about using runners': '了解如何使用运行器',
     'Runners are the machines that execute GitHub Actions workflows.': '运行器是执行 GitHub 操作工作流的机器。',
     'Standard GitHub-hosted runners': '标准 GitHub 托管的运行器',
+    'Larger GitHub-hosted runners': '更大的 GitHub 托管运行器',
+    'More Runner list item actions': '运行器列表项的更多操作',
+    'More Runner actions': '运行器的更多操作',
     'Ready-to-use runners managed by GitHub.': '由 GitHub 管理的开箱即用运行器。',
     'Learn more about GitHub-hosted runners.': '了解 GitHub 托管的运行器。',
 

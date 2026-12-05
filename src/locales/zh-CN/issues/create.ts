@@ -128,6 +128,7 @@ export default {
     // 后接 .github/ISSUE_TEMPLATE/ 下的文件路径
     'This file lives in': '此文件位于',
     'Template content': '模板内容',
+    'No template content.': '没有模板内容。',
     'Optional additional items': '可选的附加项',
     'Issue default title': '议题默认标题',
     'This will be suggested as the issue title': '这将作为建议的议题标题',
@@ -150,9 +151,11 @@ export default {
     'You’re using an': '你正在使用',
     'issue form': '议题表单',
     // 模板编辑器 Add template: 后的下拉按钮
+    'Commit message': '提交说明',
     select: '选择'
   },
   regexp: [
+    [new RegExp(`^Add an issue template to (${REPO_SOURCE})$`), '为 $1 添加议题模板'],
     // 对话框标题：Create new sub-issue、Create new issue - "标题"
     [/^Create new sub-issue$/, '新建子议题'],
     [/^Create new (issue|sub-issue) - "(.+)"$/, (_, type, title) => `新建${relation(type)} - “${title}”`],

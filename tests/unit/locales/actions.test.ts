@@ -65,6 +65,14 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   {
     hits: [
+      ['Check warning on line 1 in .github/workflows/pr-preview.yml', '检查警告位于 .github/workflows/pr-preview.yml 第 1 行'],
+      ['Check failure on line 12 to 34 in src/my file.ts', '检查失败位于 src/my file.ts 第 12 至 34 行'],
+      ['Check notice on line 5 in workflow.yml', '检查通知位于 workflow.yml 第 5 行']
+    ],
+    misses: ['Check warning on line one in workflow.yml', 'Check warning on line 1']
+  },
+  {
+    hits: [
       ['Process completed with exit code 1.', '进程以退出代码 1 完成。'],
       ['Process completed with exit code 127.', '进程以退出代码 127 完成。']
     ],
@@ -769,7 +777,6 @@ describe('actions 静态词条', () => {
     // 产品名译中文：Actions → 操作，Codespaces → 代码空间
     ['Enable Actions on this repository', '在此存储库启用操作'],
     ['GitHub Actions is currently disabled for this workflow.', '此工作流当前已禁用 GitHub 操作。'],
-    ['Codespaces Prebuilds', '代码空间预生成'],
     ['prebuilding your codespaces.', '如何预生成代码空间。'],
     ['Could not load workflows. Try again.', '无法加载工作流。请重试。'],
     ['or try different filters.', '或尝试其他筛选器。'],

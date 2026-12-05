@@ -160,6 +160,7 @@ export default {
     'Organization Custom Instructions': '組織自訂指示',
     'New Pull Requests Dashboard': '拉取請求新儀表板',
     'New Dashboard Experience': '儀表板新體驗',
+    'New Issue Timeline': '新的議題時間軸',
     'Slash Commands': '斜線命令',
 
     // 外观设置（对比度）。原文没有逗号，译文不加（同 settings-account/appearance.ts 带句号的同句）

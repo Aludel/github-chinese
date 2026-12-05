@@ -36,6 +36,11 @@ const SECTIONS: Readonly<Record<string, string>> = {
  */
 export default {
   static: {
+    'CodeQL 2.27.5/6 improves precision and updates bundled JDK': 'CodeQL 2.27.5/6 提高精确度并更新捆绑的 JDK',
+    'GitHub Copilot server-to-server authentication is now generally available': 'GitHub Copilot 服务器到服务器身份验证现已全面可用',
+    'Pull request Overview updates for comments and reviews': '拉取请求概述页的评论和审查更新',
+    'Copilot code review: Dependency vulnerability and license compliance scans': 'Copilot 代码审查：依赖项漏洞和许可证合规扫描',
+    'Focused issue timeline in public preview': '聚焦议题时间线现已开放公开预览',
     'Deprecating redirect URI fragments for OAuth and GitHub Apps': '弃用 OAuth 与 GitHub 应用的重定向 URI 片段',
     'Automation and more in GitHub Copilot for JetBrains': '适用于 JetBrains 的 GitHub Copilot 新增自动化等功能',
     'GitHub Code Quality enablement and disablement fixes': 'GitHub 代码质量启用与禁用问题修复',
@@ -43,6 +48,11 @@ export default {
     'Billing usage report API limited to the past 24 months': '账单用量报告 API 现在仅支持查询过去 24 个月',
     'Usage reports now include a user ID column': '用量报告现已包含用户 ID 列',
     'pull_request_target enforcement begins December 2': 'pull_request_target 强制执行将于 12 月 2 日开始',
+    'Copilot usage metrics API adds user pull request activity': 'Copilot 使用情况指标 API 新增用户拉取请求活动数据',
+    'GitHub Copilot in VS Code, November 2026 releases': 'GitHub Copilot 在 VS Code 中的 2026 年 11 月版本更新',
+    'Repository code coverage view is now in public preview': '存储库代码覆盖率视图现已开放公开预览',
+    'Billing contact email verification is now available': '账单联系邮箱验证现已可用',
+    'New GitHub Apps and OAuth apps require expiring user tokens': '新建的 GitHub 应用和 OAuth 应用必须使用会过期的用户令牌',
     // 仪表板上下文切换
     'Switch dashboard context': '切换仪表板上下文',
     // 新版首页侧栏：上下文区域的读屏名称（切换菜单、常用存储库图标的读屏名称见 scoped）
@@ -93,6 +103,8 @@ export default {
     'Enables rich diffs of Jupyter Notebooks in pull requests': '启用拉取请求中 Jupyter Notebook 的丰富差异视图',
     'Note: commenting on rich diff views of notebooks is not yet supported': '注意：目前还不支持在 Notebook 丰富差异视图中发表评论',
     'New Pull Requests Overview': '新的拉取请求概述',
+    'Try the new focused issue timeline that keeps comments and key events together. Find issues and pull requests that mention the issue in Mentioned in, and open Activity to search and filter the full issue history.':
+      '试用新的精简议题时间线，将评论与关键事件集中展示。在“提及此议题”中查找提及该议题的议题和拉取请求，打开“活动”即可搜索和筛选完整的议题历史。',
     'Try the new pull request landing page, which replaces Conversation, and is designed to help you gain context faster and understand what actions you need to take next.':
       '试用新的拉取请求落地页。它取代了“对话”，旨在帮助你更快了解上下文并明确下一步需要执行的操作。',
     'Feature enabling the new Files Changed Page': '启用新的已更改文件页面',

@@ -16,6 +16,12 @@ export default {
     ]
   ],
   static: {
+    'Checking if the dog ate your approvals...': '正在檢查是不是狗狗吃掉了你的批准...',
+    'Checking if the dog ate your approvals…': '正在檢查是不是狗狗吃掉了你的批准…',
+    'Convincing the merge conflicts to work it out...': '正在說服合併衝突自行解決...',
+    'Convincing the merge conflicts to work it out…': '正在說服合併衝突自行解決…',
+    'Garbage collecting stale opinions...': '正在清理過時的意見...',
+    'Garbage collecting stale opinions…': '正在清理過時的意見…',
     // 功能预览
     'Try the new pull requests Overview page!': '試用新的拉取請求總覽頁面！',
     'Focus on what matters most and take action with confidence.': '專注於最重要的事項並從容採取行動。',
@@ -293,6 +299,7 @@ export default {
         '— No security issues detected': '— 未偵測到安全性問題',
         '— No secrets detected ✅': '— 未偵測到機密 ✅',
         '— All CLA requirements met.': '— 已滿足所有 CLA 要求。',
+        '— Contributor License Agreement is not agreed yet.': '— 尚未同意貢獻者授權協議。',
         '— Cursor Security Agent: Security Reviewer': '— Cursor 安全性代理：安全性審查者'
       }
     ]
@@ -306,6 +313,8 @@ export default {
       (_, count, action) => `${count} 則未解決的留言${action ? `。${action === 'Collapse' ? '摺疊' : '展開'}留言` : ''}`
     ],
     // 迷你合并状态
+    [/^(\d[\d,]*) approvals? received$/, '已獲得 $1 個批准'],
+    [/^(\d[\d,]*) resolved comments?$/, '$1 條已解決的留言'],
     [/^\(([\d,]+) comments?\)$/, '（$1 則留言）'],
     [/^(\d+) of (\d+) approvals$/, '$1/$2 個核准'],
     [/^(\d+) of (\d+) required approvals received$/, '已取得 $1/$2 個必要的核准'],

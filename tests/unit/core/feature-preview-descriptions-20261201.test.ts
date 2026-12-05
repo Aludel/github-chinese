@@ -72,6 +72,13 @@ const FEATURES = [
       'Slash commands make it easier to type more complex Markdown, such as tables, tasklists, and code blocks.',
       'Simply type / on Issues, PRs and Discussions to check out a list of available commands!'
     ]
+  },
+  {
+    id: 'issues_react_focused_timeline',
+    title: 'New Issue Timeline',
+    sources: [
+      'Try the new focused issue timeline that keeps comments and key events together. Find issues and pull requests that mention the issue in Mentioned in, and open Activity to search and filter the full issue history.'
+    ]
   }
 ] as const
 
@@ -109,6 +116,19 @@ function dialog(content: string): string {
     '<div id="__primerPortalRoot__"><div role="dialog" aria-labelledby="_r_16_" aria-describedby="_r_17_" aria-modal="true" data-component="Dialog">' +
     content +
     '</div></div>'
+  )
+}
+
+// GitHub chunk-15411 / Primer ToggleSwitch：状态文字与 aria-pressed 按钮为兄弟节点。
+function nativeToggle(feature = FEATURES[0].id): string {
+  return (
+    '<div class="prc-ToggleSwitch-ToggleSwitch-rQz-0" data-telemetry-action="shared.feature_preview.toggle_feature">' +
+    '<span class="prc-ToggleSwitch-StatusText-7fNOA" aria-hidden="true">' +
+    '<span id="native-on" class="prc-ToggleSwitch-StatusTextItem-VE86e" data-hidden="false">On</span>' +
+    '<span id="native-off" class="prc-ToggleSwitch-StatusTextItem-VE86e" data-hidden="true">Off</span></span>' +
+    '<button class="prc-ToggleSwitch-SwitchButton-1CtM6" aria-pressed="true" aria-labelledby="feature-preview-dialog-heading-' +
+    feature +
+    '"><div aria-hidden="true"></div></button></div>'
   )
 }
 
@@ -166,6 +186,96 @@ describe.each([
     t.stop()
     expect($('#preview-on').textContent).toBe('On')
     expect($('#preview-off').textContent).toBe('Off')
+  })
+
+  it.each([
+    '/dashboard',
+    '/projects',
+    '/setube/stackprism',
+    '/setube/stackprism/security/code-scanning/tools/CodeQL/status/configurations/automatic'
+  ])('真实 Primer ToggleSwitch 的按钮外状态在 %s 统一翻译并可还原', async route => {
+    const t = start(dialog(panel(FEATURES[0], undefined, nativeToggle())), route)
+    expect($('#native-on').textContent).toBe(locale.on)
+    expect($('#native-off').textContent).toBe(locale.off)
+    const button = $('[aria-pressed]')
+    button.setAttribute('aria-pressed', 'false')
+    $('#native-on').setAttribute('data-hidden', 'true')
+    $('#native-off').setAttribute('data-hidden', 'false')
+    await settle()
+    expect($('#native-on').textContent).toBe(locale.on)
+    expect($('#native-off').textContent).toBe(locale.off)
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    t.stop()
+    expect($('#native-on').textContent).toBe('On')
+    expect($('#native-off').textContent).toBe('Off')
+  })
+
+  it('窄屏详情没有 tabpanel 时，原生开关仍通过标题关联翻译', () => {
+    const t = start(
+      dialog(
+        '<h1 data-component="Heading" id="feature-preview-dialog-heading-' + FEATURES[0].id + '">Colorblind themes</h1>' + nativeToggle()
+      ),
+      '/setube/stackprism/security/code-scanning/tools/CodeQL/status/configurations/automatic'
+    )
+    expect($('#native-on').textContent).toBe(locale.on)
+    expect($('#native-off').textContent).toBe(locale.off)
+    t.stop()
+  })
+
+  it('原生开关的标记晚到、状态复用及标题关联恢复后持续重判', async () => {
+    const markup = dialog(panel(FEATURES[0], undefined, nativeToggle())).replace(
+      ' data-telemetry-action="shared.feature_preview.toggle_feature"',
+      ''
+    )
+    const route = '/setube/stackprism/security/code-scanning/tools/CodeQL/status/configurations/automatic'
+    start(markup, route)
+    const toggle = $('[class*="prc-ToggleSwitch-ToggleSwitch-"]')
+    expect($('#native-off').textContent).toBe('Off')
+    toggle.setAttribute('data-telemetry-action', 'shared.feature_preview.toggle_feature')
+    await settle()
+    expect($('#native-on').textContent).toBe(locale.on)
+    expect($('#native-off').textContent).toBe(locale.off)
+    $('#native-on').textContent = 'On'
+    $('#native-off').textContent = 'Off'
+    await settle()
+    expect($('#native-on').textContent).toBe(locale.on)
+    expect($('#native-off').textContent).toBe(locale.off)
+    const button = $('[aria-pressed]')
+    const headingId = button.getAttribute('aria-labelledby')!
+    button.setAttribute('aria-labelledby', 'unrelated-heading')
+    await settle()
+    expect($('#native-off').textContent).toBe('Off')
+    button.setAttribute('aria-labelledby', headingId)
+    await settle()
+    expect($('#native-on').textContent).toBe(locale.on)
+    expect($('#native-off').textContent).toBe(locale.off)
+  })
+
+  it('原生开关移出预览弹窗时还原状态语境，移回后重译', async () => {
+    const route = '/setube/stackprism/security/code-scanning/tools/CodeQL/status/configurations/automatic'
+    start(dialog(panel(FEATURES[0], undefined, nativeToggle())) + '<div id="outside"></div>', route)
+    const toggle = $('[class*="prc-ToggleSwitch-ToggleSwitch-"]')
+    const nativePanel = $('[role="tabpanel"]')
+    $('#outside').append(toggle)
+    await settle()
+    expect($('#native-on').textContent).toBe(locale.language === '简体' ? '位于' : '位於')
+    expect($('#native-off').textContent).toBe('Off')
+    nativePanel.append(toggle)
+    await settle()
+    expect($('#native-on').textContent).toBe(locale.on)
+    expect($('#native-off').textContent).toBe(locale.off)
+  })
+
+  it('原生开关状态上的退出标记仍受保护', () => {
+    start(dialog(panel(FEATURES[0], undefined, nativeToggle().replace('id="native-on"', 'id="native-on" translate="no"'))))
+    expect($('#native-on').textContent).toBe('On')
+    expect($('#native-off').textContent).toBe(locale.off)
+  })
+
+  it('正文中的相同开关结构仍受保护', () => {
+    start('<div class="markdown-body" id="user-switch">' + dialog(panel(FEATURES[0], undefined, nativeToggle())) + '</div>')
+    expect($('#native-on').textContent).toBe('On')
+    expect($('#native-off').textContent).toBe('Off')
   })
 
   it('不翻译功能预览面板以外的成对开关', () => {

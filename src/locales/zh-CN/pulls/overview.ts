@@ -16,6 +16,12 @@ export default {
     ]
   ],
   static: {
+    'Checking if the dog ate your approvals...': '正在检查是不是狗狗吃掉了你的批准...',
+    'Checking if the dog ate your approvals…': '正在检查是不是狗狗吃掉了你的批准…',
+    'Convincing the merge conflicts to work it out...': '正在说服合并冲突自行解决...',
+    'Convincing the merge conflicts to work it out…': '正在说服合并冲突自行解决…',
+    'Garbage collecting stale opinions...': '正在清理过时的意见...',
+    'Garbage collecting stale opinions…': '正在清理过时的意见…',
     // 功能预览
     'Try the new pull requests Overview page!': '试用新的拉取请求概述页面！',
     'Focus on what matters most and take action with confidence.': '专注于最重要的事项并从容采取行动。',
@@ -294,6 +300,7 @@ export default {
         '— No security issues detected': '— 未检测到安全问题',
         '— No secrets detected ✅': '— 未检测到机密 ✅',
         '— All CLA requirements met.': '— 已满足所有 CLA 要求。',
+        '— Contributor License Agreement is not agreed yet.': '— 尚未同意贡献者许可协议。',
         '— Cursor Security Agent: Security Reviewer': '— Cursor 安全智能体：安全审查者'
       }
     ]
@@ -307,6 +314,8 @@ export default {
       (_, count, action) => `${count} 条未解决的评论${action ? `。${action === 'Collapse' ? '折叠' : '展开'}评论` : ''}`
     ],
     // 迷你合并状态
+    [/^(\d[\d,]*) approvals? received$/, '已获得 $1 个批准'],
+    [/^(\d[\d,]*) resolved comments?$/, '$1 条已解决的评论'],
     [/^\(([\d,]+) comments?\)$/, '（$1 条评论）'],
     [/^(\d+) of (\d+) approvals$/, '$1/$2 个批准'],
     [/^(\d+) of (\d+) required approvals received$/, '已获得 $1/$2 个必需的批准'],

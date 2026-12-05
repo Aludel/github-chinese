@@ -235,6 +235,9 @@ export default {
 
     // 代码结果（登录后）
     'Files with identical content are grouped together.': '内容相同的文件已归为一组。',
+    'Only showing a subset of file paths with this content. Refine your search to see more.':
+      '仅显示部分包含此内容的文件路径。请缩小搜索范围以查看更多。',
+    'Show all files': '显示所有文件',
     'Hide these extra files instead': '改为隐藏这些重复文件',
     'This file contains': '此文件另有',
     'not shown.': '未显示。',
@@ -283,6 +286,9 @@ export default {
     Hash: '哈希',
     Symbol: '符号',
     Location: '所在地',
+    Exclude: '排除',
+    'Results for {}': '{} 的搜索结果',
+    'Loading AI resources for {}': '正在加载 {} 的 AI 资源',
 
     // 结果条目：Opened + 时间、posted + 时间、Last updated + 时间（Updated、committed 由 common 收录）
     Opened: '打开于',
@@ -314,6 +320,9 @@ export default {
     // 结果数（含 1.2B 这类缩写）
     [/^(\d[\d.,]*[kKMB]?) (results?|files?)$/, (_, count, kind) => countLabel(count, kind)],
     [/^More than (\d[\d.,]*[kKMB]?) (results?|files?)$/, (_, count, kind) => `超过 ${countLabel(count, kind)}`],
+    [/^(\d[\d.,]*[kKMB]?) (?:ai|AI) resources?$/, '$1 个 AI 资源'],
+    // 侧栏排除按钮的整段提示；语言、存储库和路径值保持原样。
+    [/^Exclude (.+)$/, '排除 $1'],
     // 耗时：React 把「 (」「210」「 」「ms」「)」拆成相邻文本节点，拼接后为 (210 ms)；数字与单位之间加空格：（210 毫秒）
     [/^\((\d+(?:\.\d+)?) ?(ms|s)\)$/, (_, amount, unit) => `（${amount} ${unit === 'ms' ? '毫秒' : '秒'}）`],
     // 排序按钮：「Sort by: 」「Best match」拼接
@@ -338,6 +347,10 @@ export default {
     // 软件包结果
     [new RegExp(`^(${Object.keys(PACKAGE_TYPES).join('|')}) type$`), (_, type) => PACKAGE_TYPES[type] ?? type],
     // 代码结果
+    [/^Hiding (\d[\d,]*) files? with identical content\.$/, '已隐藏 $1 个内容相同的文件。'],
+    [/^\+(\d[\d,]*) more files? with the same content$/, '+$1 个内容相同的文件'],
+    // Blankslate 错误信息中的状态码及服务端消息保持原值。
+    [/^Status: (\d{3}) Message:(.*)$/, '状态：$1 消息：$2'],
     [/^Show (\d[\d,]*) more match(?:es)?$/, '再显示 $1 处匹配'],
     [/^This file contains (\d[\d,]*) more match(?:es)? not shown\.$/, '此文件另有 $1 处匹配未显示。'],
     [/^See all (\d[\d,]*) match(?:es)? in the full file$/, '查看完整文件中的全部 $1 处匹配'],
@@ -363,8 +376,15 @@ export default {
     LANGUAGE_NAME,
     // 头部搜索框按钮显示的当前查询（占位文字带 kbd，不忽略）；高亮层与尺寸层由全局忽略规则处理
     '#qb-input-query:not(:has(kbd))',
+    // AI 搜索标题含用户查询，由原生标题处理保留查询的大小写、空格及语法。
+    'div[class*="ResultsHeader__"] > h2#search-results-count[data-component="Heading"]',
+    'div[class*="ResultsHeader__"] > span[aria-hidden="true"][class*="ResultsHeading__"]',
     // 搜索建议中的限定符取值（state:open 的 open 等，及存储库名、用户名）
     '[data-type="filter-item"] .ActionListItem-label'
+  ],
+  contextual: [
+    // 结果计数后的存储库范围令牌；查询、路径、结果正文中的 in 保持原样。
+    ['[class*="resultCountWrapper__"] > [class*="filterTokenWrapper__"]', { in: '位于' }]
   ],
   attributeRules: [
     // 结果中语言名的无障碍名称：Vue language → Vue 语言（语言名原样）

@@ -397,7 +397,7 @@ describe.skipIf(!App)('弹出页组件', () => {
       mockContent(contentWith())
       const wrapper = await render()
       expect(wrapper.findAll('label').filter(item => item.text() === '启用')).toHaveLength(1)
-      expect(wrapper.findAll('[role="switch"]')).toHaveLength(14)
+      expect(wrapper.findAll('[role="switch"]')).toHaveLength(15)
       expect(wrapper.findAll('[role="combobox"]').map(item => item.attributes('data-test'))).toEqual(['ui-language', 'page-language'])
       // 下拉是自绘的：没有原生 select（其弹出列表的样式改不了）
       expect(wrapper.find('select').exists()).toBe(false)
@@ -413,9 +413,9 @@ describe.skipIf(!App)('弹出页组件', () => {
         wrapper
           .findAll('[role="switch"], [data-test="theme-toggle"], [role="combobox"]')
           .map(item => (item.element as HTMLButtonElement).disabled)
-      expect(disabled()).toEqual(Array.from({ length: 17 }, () => true))
+      expect(disabled()).toEqual(Array.from({ length: 18 }, () => true))
       await settle()
-      expect(disabled()).toEqual(Array.from({ length: 17 }, () => false))
+      expect(disabled()).toEqual(Array.from({ length: 18 }, () => false))
     })
 
     it.each([
@@ -457,7 +457,7 @@ describe.skipIf(!App)('弹出页组件', () => {
       expect(bilingual.attributes('aria-checked')).toBe('true')
     })
 
-    it('只有汉化、中英对照、时间本地化、翻译标题、加速下载、净化搜索、自动加载、图片预览、下载次数、下载文件夹、新标签页打开、中文版自述、更新时间着色', async () => {
+    it('包含汉化、中英对照、时间本地化、翻译标题、加速下载、净化搜索、搜索下拉面板优化、自动加载、图片预览、下载次数、下载文件夹、新标签页打开、中文版自述、更新时间着色', async () => {
       mockContent(contentWith())
       const wrapper = await render()
       expect(
@@ -471,6 +471,7 @@ describe.skipIf(!App)('弹出页组件', () => {
         '翻译标题',
         '加速下载',
         '净化搜索',
+        '搜索下拉面板优化',
         '自动加载',
         '图片预览',
         '下载次数',
@@ -551,6 +552,7 @@ describe.skipIf(!App)('弹出页组件', () => {
       ['时间本地化', 'translateTime'],
       ['翻译标题', 'translateTitle'],
       ['净化搜索', 'purifySearch'],
+      ['搜索下拉面板优化', 'searchDropdownOptimization'],
       ['下载文件夹', 'folderDownload']
     ] as const)('%s 默认开启，开关即时保存', async (label, key) => {
       mockContent(contentWith())
@@ -574,7 +576,7 @@ describe.skipIf(!App)('弹出页组件', () => {
       mockContent(contentWith())
       const wrapper = await render()
       const tiles = (): DOMWrapper<Element>[] => section(wrapper, '常规').findAll('.toggle-grid > .toggle-tile')
-      expect(tiles()).toHaveLength(13)
+      expect(tiles()).toHaveLength(14)
       expect(tiles().every(tile => tile.get('.ui-switch').classes().includes('ui-switch-compact'))).toBe(true)
       const on = (): boolean[] => tiles().map(tile => tile.classes().includes('is-on'))
       const checked = (): boolean[] => tiles().map(tile => tile.get('[role="switch"]').attributes('aria-checked') === 'true')

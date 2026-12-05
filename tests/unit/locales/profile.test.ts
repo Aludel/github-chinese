@@ -82,6 +82,17 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     ],
     misses: ['Move up', 'Move to top']
   },
+  {
+    hits: [['Deleted "1".', '已删除“1”。']],
+    misses: ['Deleted.']
+  },
+  {
+    hits: [
+      ["This will remove janestreet/agent_skills from the 1 list that it's been added to.", '此操作会将 janestreet/agent_skills 从其所在的 1 个列表中删除。'],
+      ['This will remove octo-org/repo from the 2 lists that it’s been added to.', '此操作会将 octo-org/repo 从其所在的 2 个列表中删除。']
+    ],
+    misses: ['This will remove a repository from a list.']
+  },
 
   // 贡献图
   {

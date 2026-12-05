@@ -87,6 +87,7 @@ const REPO_FILTER_VALUE: Readonly<Record<string, string>> = {
  */
 export default {
   static: {
+    'No repositories to show.': '没有可显示的存储库。',
     // 分区空状态
     'Pull requests that need your review will appear here.': '需要你审查的拉取请求会显示在这里。',
     "Pull requests that need your teams' review will appear here.": '需要你的团队审查的拉取请求会显示在这里。',

@@ -137,6 +137,7 @@ export default {
     // 关闭 / 重新打开（评论框下方）
     'Close issue': '关闭议题',
     'Close as completed': '以已完成关闭',
+    'Close as done': '以已完成关闭',
     'Close as not planned': '以未计划关闭',
     'Done, closed, fixed, resolved': '已完成、已关闭、已修复、已解决',
     "Won't fix, can't repro, stale": '不修复、无法复现、已过时',
@@ -146,6 +147,12 @@ export default {
     'Duplicate of another issue': '与其他议题重复',
     'Reopen issue': '重新打开议题',
     'Reopen Issue': '重新打开议题',
+    // 生命周期状态启用后，重复议题的重新打开分组与主按钮使用另一组文案。
+    'Reopen issue as': '重新打开议题并设为',
+    'Reopen as backlog': '重新打开为待办池',
+    'Reopen as todo': '重新打开为待办',
+    'Reopen as in progress': '重新打开为正在进行',
+    'Reopen as in review': '重新打开为审查中',
     'update issue state options menu': '更新议题状态选项菜单',
     'update issue status options menu': '更新议题状态选项菜单',
     'The issue has been closed.': '议题已关闭。',
@@ -462,6 +469,9 @@ export default {
   regexp: [
     // 标签页标题片段：Issue #123
     [/^Issue #(\d+)$/, '议题 #$1'],
+    // 议题正文中的嵌入式文件预览：行号范围后接提交 SHA 链接。
+    [/^Line (\d+) in$/, '第 $1 行，提交'],
+    [/^Lines (\d+) to (\d+) in$/, '第 $1 至 $2 行，提交'],
     // 头部：父议题、阻止、子议题进度、跟踪、受理人（原文无标点的译文不加冒号、逗号）
     [/^Parent issue: (.+)$/, '父议题：$1'],
     [/^Blocked by (\d+) issues?$/, '被 $1 个议题阻止'],

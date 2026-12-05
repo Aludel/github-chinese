@@ -1092,6 +1092,14 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   {
     hits: [
+      ['0 runs', '0 次运行'],
+      ['1 run', '1 次运行'],
+      ['1,234 runs', '1,234 次运行']
+    ],
+    misses: ['Several runs', 'Runs started by users']
+  },
+  {
+    hits: [
       ['3 tool calls', '3 个工具调用'],
       ['1 tool call', '1 个工具调用']
     ],

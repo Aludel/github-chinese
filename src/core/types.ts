@@ -127,6 +127,9 @@ export type LabelPart = 'name' | 'summary' | 'description' | 'list' | 'type'
 /** 页面类型，由 URL 推断（见 page.ts） */
 export const PAGE_KEYS = [
   'common',
+  // GitHub 营销落地页：平台、桌面版、移动版与专家服务。
+  'marketing-pages',
+  'git-guides',
   'dashboard',
   'explore',
   'profile',
@@ -159,6 +162,8 @@ export const PAGE_KEYS = [
   'copilot',
   'auth',
   'marketplace',
+  // GitHub 应用安装页：将包含应用名的安装标题与市场里的用户 Action 名分开匹配
+  'marketplace-install',
   // 市场上架项的 Web 钩子页（/marketplace/<上架项>/hook），叠加在 marketplace 之上
   'marketplace-hook',
   'sponsors',

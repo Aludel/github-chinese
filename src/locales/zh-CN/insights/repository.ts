@@ -11,6 +11,8 @@ const MONTHS: Readonly<Record<string, string>> = Object.fromEntries(
 )
 const REVIEW: Readonly<Record<string, string>> = { 'Max review': '最高强度审查', 'Balanced review': '均衡审查', 'Lite review': '轻量审查' }
 const CATEGORY: Readonly<Record<string, string>> = {
+  Concurrency: '并发性',
+  Performance: '性能',
   'Codebase conventions': '代码库约定',
   'Test coverage': '测试覆盖率',
   'Discrepancy with pr description': '与 PR 描述不符'
@@ -28,7 +30,7 @@ export default {
     [
       `${METRICS} svg.highcharts-root [role="img"]`,
       'aria-label',
-      /^(Codebase conventions|Test coverage|Discrepancy with pr description), ([\d,]+)\. Addressed comments\.$/,
+      /^(Codebase conventions|Test coverage|Discrepancy with pr description|Concurrency|Performance), ([\d,]+)\. Addressed comments\.$/,
       (_, category, count) => `${CATEGORY[category]}，${count}。已处理的评论。`
     ]
   ],
@@ -62,6 +64,8 @@ export default {
     'Weekly trend for median time taken between opening and merging PRs.': '从创建到合并 PR 所用时间中位数的每周趋势。'
   },
   scoped: {
+    Concurrency: '并发性',
+    Performance: '性能',
     'Overall address rate': '总体处理率',
     'Not enough data': '数据不足',
     'High-severity address rate': '高严重性处理率',

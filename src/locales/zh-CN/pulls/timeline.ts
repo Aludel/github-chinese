@@ -106,6 +106,9 @@ export default {
     'Repository owner deleted a comment from': '存储库所有者删除了以下用户的一条评论'
   },
   scoped: {
+    'has been requested to review': '已被请求审查',
+    'ready-for-review': '可供审查',
+    'left comments': '留下了评论',
     created: '创建了',
     // 审查（时间线头部）
     'approved these changes': '批准了这些更改',

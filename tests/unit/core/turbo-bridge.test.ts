@@ -1660,6 +1660,7 @@ describe('与控制器一起：排除路径', () => {
         accelerateImages: false,
         failover: false,
         purifySearch: true,
+        searchDropdownOptimization: true,
         purifyBuiltin: true,
         autoLoad: false,
         autoLoadScopes: DEFAULT_AUTO_LOAD_SCOPES,

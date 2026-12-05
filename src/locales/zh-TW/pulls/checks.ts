@@ -78,6 +78,8 @@ export default {
     'View all branch alerts.': '查看所有分支警示。',
     'View all branch alerts': '查看所有分支警示',
     'No secrets detected': '未偵測到機密',
+    'Included in': '包含於',
+    'Cannot update this protected ref.': '無法更新此受保護的參照。',
     'All CLA requirements met.': '已滿足所有 CLA 要求。',
     'on:': '適用於：',
     // 运行状态（小写）
@@ -119,10 +121,31 @@ export default {
     [
       '[class*="titleDescription__"]',
       {
+        // Vercel 的結果說明與分隔符、成功圖示可能共用同一個文字節點。
+        '— Deployment has completed': '— 部署已完成',
+        '— No unresolved feedback': '— 沒有未解決的意見回饋',
+        '✅ No unresolved feedback': '✅ 沒有未解決的意見回饋',
+        '— ✅ No unresolved feedback': '— ✅ 沒有未解決的意見回饋',
+        'No dependency changes': '沒有相依性變更',
+        '— No dependency changes': '— 沒有相依性變更',
+        'Not Found': '找不到',
+        '— Not Found': '— 找不到',
+        Finished: '已完成',
+        '— Finished': '— 已完成',
+        'Review paused': '審查已暫停',
+        '— Review paused': '— 審查已暫停',
+        '— Waiting to run this check...': '— 正在等待執行此檢查...',
+        '— Waiting to run this check…': '— 正在等待執行此檢查…',
+        'Read the Docs build succeeded!': 'Read the Docs 建置成功！',
+        '— Read the Docs build succeeded!': '— Read the Docs 建置成功！',
+        'Project Report: Success': '專案報告：成功',
+        '— Project Report: Success': '— 專案報告：成功',
         '— Completed successfully': '— 已成功完成',
         '— ✅ Completed successfully': '— ✅ 已成功完成'
       }
-    ]
+    ],
+    // 原生操作失敗橫幅的伺服器錯誤，不把同名的使用者標題或檢查名稱當成介面文字。
+    ['[role="alert"]:has([data-banner-title])', { 'Not Found': '找不到' }]
   ],
   inline: [
     [
@@ -134,10 +157,24 @@ export default {
     [/^\{\}— (\d+) configurations? not found$/, '{} — 找不到 $1 個組態']
   ],
   regexp: [
+    // 第三方檢查的固定結果範本；數量、使用者名稱、PR 編號與平台識別碼保留。
+    [
+      /^(— )?Package: added (\d[\d,]*), removed (\d[\d,]*), changed (\d[\d,]*) — Rebuild: linux (\d[\d,]*), darwin (\d[\d,]*)$/,
+      (_, prefix, added, removed, changed, linux, darwin) =>
+        `${prefix}套件：新增 ${added}，移除 ${removed}，變更 ${changed} — 重新建置：linux ${linux}，darwin ${darwin}`
+    ],
+    [/^(— )?Found (\d[\d,]*) merged PRs? by ([A-Za-z0-9-]+(?:\[bot\])?)\.$/, '$1找到 $3 的 $2 個已合併拉取請求。'],
+    [/^(— )?Pull Request #(\d+) Alerts: Skipped$/, '$1拉取請求 #$2 警示：已跳過'],
+    // VS Code 檢查的固定輸出標題；核准數量由檢查服務動態提供。
+    [
+      /^(— )?Awaiting approvals \((\d+)\/(\d+)\)$/,
+      (_, prefix, received, required) => `${prefix || ''}正在等待核准（${received}/${required}）`
+    ],
+    [/^Attested by @([\w-]+(?:\[bot\])?) \(Entra sign-in\)$/, '由 @$1 證明（Entra 登入）'],
     [/^on: (dynamic|pull_request|push)$/, (_, event) => `針對：${TRIGGER_EVENTS[event.replaceAll('_', ' ')]}`],
     [/^(\d+) errors? \/ (\d+) warnings?$/, '$1 個錯誤 / $2 個警告'],
     // 第三方检查的作业名是用户内容，只翻译后缀状态。
-    [/^(.+) succeeded$/, '$1 已成功'],
+    [/^(.+) succeeded( with issues)?$/, (_, name, warnings) => `${name} 已成功${warnings ? '但存在問題' : ''}`],
     // 检查摘要也可能不包含前导状态槽位，保留原文的破折号。
     [/^(— )?(\d+) configurations? not found$/, (_, prefix, count) => `${prefix ?? ''}找不到 ${count} 個組態`],
     [

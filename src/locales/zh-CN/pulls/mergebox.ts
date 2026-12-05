@@ -20,8 +20,10 @@ const CHECK_STATE: Readonly<Record<string, string>> = {
 }
 
 const CHECK_STATE_SOURCE = Object.keys(CHECK_STATE).join('|')
-const CHECK_PART_SOURCE = `\\d+ (?:${CHECK_STATE_SOURCE})`
-const CHECK_PART_RE = new RegExp(`(\\d+) (${CHECK_STATE_SOURCE})`, 'g')
+// required pending 属于下方的审批/必需检查挂起摘要，保留其具体规则与译法。
+const CHECK_QUALIFIER_SOURCE = 'required (?!pending\\b)|optional '
+const CHECK_PART_SOURCE = `\\d+ (?:${CHECK_QUALIFIER_SOURCE})?(?:${CHECK_STATE_SOURCE})`
+const CHECK_PART_RE = new RegExp(`(\\d+) (${CHECK_QUALIFIER_SOURCE})?(${CHECK_STATE_SOURCE})`, 'g')
 
 /**
  * 1 failing, 2 skipped, and 15 successful → 1 个检查失败、2 个已跳过、15 个成功；
@@ -29,7 +31,8 @@ const CHECK_PART_RE = new RegExp(`(\\d+) (${CHECK_STATE_SOURCE})`, 'g')
  */
 function checkSummary(list: string): string {
   const parts = [...list.matchAll(CHECK_PART_RE)].map(
-    ([, count, state], i) => `${count} 个${i === 0 ? '检查' : ''}${CHECK_STATE[state!] ?? state}`
+    ([, count, qualifier, state], i) =>
+      `${count} 个${qualifier ? (qualifier === 'required ' ? '必需' : '可选') : ''}${i === 0 || qualifier ? '检查' : ''}${CHECK_STATE[state!] ?? state}`
   )
   return list.includes(',') ? parts.join('、') : parts.join('和 ')
 }
@@ -170,7 +173,14 @@ function mergeStatusHint(message: string): string {
  */
 export default {
   static: {
+    'Contributor License Agreement is not agreed yet.': '尚未同意贡献者许可协议。',
+    'Additional review requirement outstanding': '仍有额外审查要求未满足',
+    'Approval requirements fulfilled': '已满足批准要求',
+    'Loading GitHub Desktop checkout...': '正在加载 GitHub 桌面版检出...',
+    'Loading GitHub Desktop checkout…': '正在加载 GitHub 桌面版检出…',
     'Resolve conflicts to update branch': '解决冲突以更新分支',
+    'Files with merge conflicts': '存在合并冲突的文件',
+    'Deployment has completed': '部署已完成',
     // 合并状态按钮与侧边面板
     'Merge status': '合并状态',
     'Loading merge status': '正在加载合并状态',
@@ -505,8 +515,10 @@ export default {
   regexp: [
     // 检查汇总：经典列表带 checks，概述迷你状态省略名词；按钮读屏名称另带展开/折叠操作。
     [
-      new RegExp(`^(${CHECK_PART_SOURCE}(?:(?:, and |, | and )${CHECK_PART_SOURCE})*)(?: checks?)?(?:\\. (Collapse|Expand) checks)?$`),
-      (_, list, action) => `${checkSummary(list)}${action ? `。${collapseOrExpand(action)}检查` : ''}`
+      new RegExp(
+        `^(${CHECK_PART_SOURCE}(?:(?:, and |, | and )${CHECK_PART_SOURCE})*)(?: checks?)?(?:\\. (Collapse|Expand) checks)?(\\.)?$`
+      ),
+      (_, list, action, period) => `${checkSummary(list)}${action ? `。${collapseOrExpand(action)}检查` : ''}${period ? '。' : ''}`
     ],
     [/^(\d+) checks?$/, '$1 个检查'],
     [

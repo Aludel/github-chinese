@@ -1,5 +1,14 @@
 import type { PageDictionary } from '../../../core/types'
 
+const REGIONS: Readonly<Record<string, string>> = {
+  'US East': '美国东部',
+  'Southeast Asia': '东南亚',
+  'Europe West': '欧洲西部',
+  'US West': '美国西部',
+  Australia: '澳大利亚'
+}
+const REGION_SOURCE = Object.keys(REGIONS).join('|')
+
 /**
  * 存储库设置 · 代码空间：预生成配置列表、新建 / 编辑预生成配置（触发器、区域可用性、模板历史记录、
  * 失败通知、高级选项）。
@@ -8,6 +17,8 @@ export default {
   static: {
     // 列表
     'Prebuild configuration created': '预生成配置已创建',
+    'Prebuild configuration updated': '预生成配置已更新',
+    'Prebuild workflow run triggered': '已触发预生成工作流运行',
     'Prebuild configuration deleted': '预生成配置已删除',
     "There was a problem saving your prebuild configuration: Branch can't be blank": '保存预生成配置时出错：分支不能为空',
     'There was a problem saving your prebuild configuration:': '保存预生成配置时出错：',
@@ -86,6 +97,10 @@ export default {
     'Hide advanced options': '隐藏高级选项'
   },
   scoped: {
+    'Available in': '可用区域',
+    Cancelled: '已取消',
+    'Queued...': '已排队...',
+    'Queued…': '已排队…',
     Scheduled: '按计划',
     Days: '日期',
     Weekdays: '工作日',
@@ -104,6 +119,16 @@ export default {
   },
   regexp: [
     // 模板历史记录：保留的版本数
-    [/^(\d+) versions?$/, '$1 个版本']
+    [/^(\d+) versions?$/, '$1 个版本'],
+    [/^(\d+) regions?$/, '$1 个区域'],
+    // 区域汇总作为单一文本节点显示；只翻译已知区域名称，保留分隔符与顺序。
+    [
+      new RegExp(`^(?:${REGION_SOURCE})(?: • (?:${REGION_SOURCE}))+$`),
+      text =>
+        text
+          .split(' • ')
+          .map(region => REGIONS[region] ?? region)
+          .join(' • ')
+    ]
   ]
 } satisfies PageDictionary

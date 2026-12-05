@@ -19,6 +19,7 @@ import { createNewTabClickHandler } from '../core/new-tab'
 import { createNetworkGraphLocaleSource } from '../core/network-graph'
 import { createReleaseDownloads } from '../core/release-downloads'
 import { createSearchPurifier } from '../core/search-purify'
+import { createSearchQualifierAssistant } from '../core/search-qualifier-assistant'
 import { TURBO_RESET_EVENT, TURBO_REVISIT_EVENT, TURBO_TRANSLATING_EVENT } from '../core/turbo-bridge'
 import type { LocaleBundle } from '../core/types'
 import { translateMessage, type MessageKey, type MessageParams } from '../i18n'
@@ -216,6 +217,11 @@ export default defineContentScript({
       active: () => current.enabled && current.purifySearch,
       rules: () => blockList
     })
+    // 搜索限定符助手：嵌入 GitHub 顶部快速搜索下拉框（见 issue #17）
+    const qualifierAssistant = createSearchQualifierAssistant(document, {
+      active: () => current.enabled && current.searchDropdownOptimization,
+      locale: () => resolveUiLanguage(current.uiLanguage, languages)
+    })
     // 中文版自述：存储库首页、目录页的自述文件有中文版时换成中文版（见 core/chinese-readme）。
     // 不等语言包：自述文件出现时就隐藏原文、开始取中文版，不先显示原文再换
     const readme = createChineseReadme(document, {
@@ -230,6 +236,7 @@ export default defineContentScript({
     // 不再启动（已失效，或开启时语言包加载失败）。排队的查询不应答：页面上有新实例时由它应答
     if (ctx.isInvalid || (isTranslationOn(settings) && !bundle)) {
       purifier.stop()
+      qualifierAssistant.stop()
       readme.stop()
       removeMessageListener()
       return
@@ -405,6 +412,7 @@ export default defineContentScript({
       freshness.refresh()
       autoLoader.refresh()
       purifier.refresh()
+      qualifierAssistant.refresh()
       readme.refresh()
       if (!next.enabled || !next.imagePreview) preview.close()
       if (next.enabled && next.accelerateImages) images.retryFailed(document)
@@ -419,6 +427,7 @@ export default defineContentScript({
       languages = next
       downloads.refresh()
       requestLocale()
+      qualifierAssistant.refresh()
       readme.refresh()
     }
 
@@ -518,6 +527,7 @@ export default defineContentScript({
       layoutFix.refresh()
       freshness.refresh()
       purifier.refresh()
+      qualifierAssistant.refresh()
       autoLoader.refresh()
       readme.refresh()
       preview.close()
@@ -540,6 +550,7 @@ export default defineContentScript({
       preview.close()
       readme.stop()
       purifier.stop()
+      qualifierAssistant.stop()
       removeMessageListener()
       try {
         unwatchSettings()

@@ -186,6 +186,7 @@ export default {
 
   purifySection: 'Search filter',
   purifySearch: 'Filter search',
+  searchDropdownOptimization: 'Optimize search dropdown',
   purifyBuiltin: 'Built-in rules',
   contributeRules: 'Contribute rules',
   customRules: 'Custom rules',

@@ -191,6 +191,10 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   {
     hits: [
       ['1 failing, 2 skipped, and 15 successful checks', '1 个检查失败、2 个已跳过、15 个成功'],
+      ['2 optional failing checks', '2 个可选检查失败'],
+      ['1 required failing, 1 failing', '1 个必需检查失败、1 个失败'],
+      ['12 required failing, 23 optional failing checks', '12 个必需检查失败、23 个可选检查失败'],
+      ['1 in progress, 28 skipped, 1 expected, 23 successful checks.', '1 个检查正在进行、28 个已跳过、1 个等待报告、23 个成功。'],
       // 原文只有 and、没有逗号：不加顿号（与 commits 词典的检查汇总一致）
       ['2 failing and 3 successful checks', '2 个检查失败和 3 个成功'],
       ['1 failing, 2 neutral and 3 successful checks', '1 个检查失败、2 个中性、3 个成功'],
@@ -808,6 +812,35 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   // review
   {
     hits: [
+      ['0 reviews recorded', '已记录 0 个审查'],
+      ['1 review recorded', '已记录 1 个审查'],
+      ['1,024 reviews recorded', '已记录 1,024 个审查'],
+      ['0 reviews recorded. Expand approvals', '已记录 0 个审查。展开批准'],
+      ['4 reviews recorded. Collapse approvals', '已记录 4 个审查。折叠批准']
+    ],
+    misses: [
+      'Many reviews recorded',
+      '1 review recorded today',
+      '0 reviews recorded. Expand checks',
+      '0 reviews recorded. Expand approvals extra'
+    ]
+  },
+  {
+    hits: [
+      ['1 new alert including 1 high severity security vulnerability', '1 个新警报包含 1 个高危安全漏洞'],
+      ['— 1 new alert including 1 high severity security vulnerability', '— 1 个新警报包含 1 个高危安全漏洞'],
+      ['12 new alerts including 2 critical severity security vulnerabilities', '12 个新警报包含 2 个严重安全漏洞'],
+      ['1,024 new alerts including 4 low severity security vulnerabilities', '1,024 个新警报包含 4 个低危安全漏洞']
+    ],
+    misses: [
+      'Many new alerts including 1 high severity security vulnerability',
+      '1 new alert including 1 custom severity security vulnerability',
+      '— 1 new alert including 1 custom severity security vulnerability',
+      '1 new alert including 1 high severity security vulnerability extra'
+    ]
+  },
+  {
+    hits: [
       ['3 pending comments', '3 条待处理的评论'],
       ['1 pending comment', '1 条待处理的评论']
     ],
@@ -871,6 +904,14 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
 
   // sidebar：审查者
+  {
+    hits: [
+      ['Code owner of 4 files in this pull request', '此拉取请求中 4 个文件的代码所有者'],
+      ['Code owner of 1 file in this pull request', '此拉取请求中 1 个文件的代码所有者'],
+      ['Code owner of 1,024 files in this pull request', '此拉取请求中 1,024 个文件的代码所有者']
+    ],
+    misses: ['Code owner of many files in this pull request', 'Code owner of 4 files in this repository']
+  },
   {
     hits: [
       ['Awaiting requested review from octocat', '正在等待 octocat 的审查'],
@@ -1079,6 +1120,7 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   {
     hits: [
       ['Add comment on line R12', '在 R12 行添加评论'],
+      ['Add a comment on line R58', '在 R58 行添加评论'],
       ['Suggest change, modified lines R3-R5', '在修改后的 R3-R5 行建议更改'],
       ['Add comment, original line L7', '在原始的 L7 行添加评论']
     ],
@@ -1127,6 +1169,48 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   // checks
   {
     hits: [
+      [
+        'Package: added 0, removed 0, changed 1 — Rebuild: linux 1, darwin 1',
+        '软件包：新增 0，移除 0，更改 1 — 重新构建：linux 1，darwin 1'
+      ],
+      [
+        '— Package: added 1,024, removed 2, changed 3 — Rebuild: linux 4, darwin 5',
+        '— 软件包：新增 1,024，移除 2，更改 3 — 重新构建：linux 4，darwin 5'
+      ]
+    ],
+    misses: [
+      'Package: added many, removed 0, changed 1 — Rebuild: linux 1, darwin 1',
+      'Package: added 0, removed 0, changed 1 — Rebuild: linux 1, windows 1'
+    ]
+  },
+  {
+    hits: [
+      ['Found 97 merged PRs by j-loreaux.', '找到 j-loreaux 的 97 个已合并拉取请求。'],
+      ['— Found 1 merged PR by dependabot[bot].', '— 找到 dependabot[bot] 的 1 个已合并拉取请求。'],
+      ['Found 1,024 merged PRs by octocat.', '找到 octocat 的 1,024 个已合并拉取请求。']
+    ],
+    misses: ['Found many merged PRs by octocat.', 'Found 97 merged PRs by j-loreaux', 'Found 97 merged PRs by Mona Lisa.']
+  },
+  {
+    hits: [
+      ['Pull Request #253 Alerts: Skipped', '拉取请求 #253 警报：已跳过'],
+      ['— Pull Request #1 Alerts: Skipped', '— 拉取请求 #1 警报：已跳过']
+    ],
+    misses: ['Pull Request #abc Alerts: Skipped', 'Pull Request #253 Alerts: Pending']
+  },
+  {
+    hits: [
+      ['Awaiting approvals (0/3)', '正在等待批准（0/3）'],
+      ['— Awaiting approvals (2/12)', '— 正在等待批准（2/12）']
+    ],
+    misses: ['Awaiting approvals (none/3)', 'Awaiting approvals', 'Awaiting approvals (0/3) extra']
+  },
+  {
+    hits: [['Attested by @rzhao271 (Entra sign-in)', '由 @rzhao271 证明（Entra 登录）']],
+    misses: ['Attested by @rzhao271', 'Attested by someone (Entra sign-in)']
+  },
+  {
+    hits: [
       ['on: dynamic', '针对：动态工作流'],
       ['on: pull_request', '针对：拉取请求'],
       ['on: push', '针对：推送']
@@ -1134,7 +1218,14 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['on: custom_event', 'on: unknown']
   },
   { hits: [['0 errors / 0 warnings', '0 个错误 / 0 个警告']], misses: ['errors / warnings'] },
-  { hits: [['Build #42 succeeded', 'Build #42 已成功']], misses: ['not succeeded yet', 'Build #42 failed'] },
+  {
+    hits: [
+      ['Build #42 succeeded', 'Build #42 已成功'],
+      ['Quality Quality Checks succeeded with issues', 'Quality Quality Checks 已成功但存在问题'],
+      ['Build #20261204.1 (insider) succeeded with issues', 'Build #20261204.1 (insider) 已成功但存在问题']
+    ],
+    misses: ['not succeeded yet', 'Build #42 failed', 'succeeded with issues']
+  },
   {
     hits: [
       ['1 configuration not found', '未找到 1 个配置'],
@@ -1221,6 +1312,20 @@ const REGEXP_CASES: readonly RegExpCase[] = [
       ['1 unresolved. Collapse comments', '1 条未解决的评论。折叠评论']
     ],
     misses: ['many unresolved', '3 unresolved alerts', '3 unresolved. Expand checks']
+  },
+  {
+    hits: [
+      ['1 approval received', '已获得 1 个批准'],
+      ['12 approvals received', '已获得 12 个批准']
+    ],
+    misses: ['approval received', '1 approval requested']
+  },
+  {
+    hits: [
+      ['5 resolved comments', '5 条已解决的评论'],
+      ['1 resolved comment', '1 条已解决的评论']
+    ],
+    misses: ['resolved comments', 'many resolved comments']
   },
   {
     hits: [
@@ -2234,6 +2339,7 @@ describe('pulls 静态词条', () => {
     ['Search all pull requests', '搜索所有拉取请求'],
     ['Click a checkbox on the left to edit multiple issues at once.', '单击左侧的复选框可一次编辑多个议题。'],
     ['No projects found. Sorry about that.', '未找到项目。'],
+    ['No repositories to show.', '没有可显示的存储库。'],
     ['Awaiting review from you specifically', '等待你本人审查'],
     ['If you know how to fix an', '如果你知道如何修复某个'],
     [', consider opening a pull request for it.', '，可以考虑为其创建拉取请求。'],
@@ -3376,6 +3482,7 @@ describe('pulls 繁体词条（zh-TW）', () => {
     ['Private repositories only', '僅限私人儲存庫'],
     ['Click a checkbox on the left to edit multiple issues at once.', '按一下左側的核取方塊可一次編輯多個議題。'],
     ['No projects found. Sorry about that.', '找不到專案。'],
+    ['No repositories to show.', '沒有可顯示的儲存庫。'],
     ['If you know how to fix an', '如果你知道如何修正某個'],
     ['issue', '議題'],
     [

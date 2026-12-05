@@ -174,6 +174,15 @@ describe('搜索净化', () => {
   })
 })
 
+describe('搜索下拉面板优化', () => {
+  it('默认开启；旧配置补齐默认值，并保留合法布尔值', () => {
+    expect(DEFAULT_SETTINGS.searchDropdownOptimization).toBe(true)
+    expect(mergeSettings({}).searchDropdownOptimization).toBe(true)
+    expect(mergeSettings({ searchDropdownOptimization: false }).searchDropdownOptimization).toBe(false)
+    expect(mergeSettings({ searchDropdownOptimization: 'no' }).searchDropdownOptimization).toBe(true)
+  })
+})
+
 describe('双语对照', () => {
   it('默认关闭，使用并排样式，范围默认全部；旧配置补齐默认值', () => {
     expect(DEFAULT_SETTINGS).toMatchObject({ bilingual: false, bilingualStyle: 'inline', bilingualScopes: DEFAULT_BILINGUAL_SCOPES })

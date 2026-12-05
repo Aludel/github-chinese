@@ -42,6 +42,8 @@ interface RegExpCase {
 const REGEXP_CASES: readonly RegExpCase[] = [
   // viewer：头部
   { hits: [['Issue #123', '议题 #123']], misses: ['Issue #abc'] },
+  { hits: [['Line 47 in', '第 47 行，提交']], misses: ['Line 47 in file'] },
+  { hits: [['Lines 1 to 8 in', '第 1 至 8 行，提交']], misses: ['Lines 1 to 8'] },
   {
     hits: [['Parent issue: Improve onboarding flow', '父议题：Improve onboarding flow']],
     misses: ['Parent issue Improve onboarding flow']
@@ -232,6 +234,30 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   { hits: [['moved this to Done in', '将此议题移至 Done 于']], misses: ['moved this to Done'] },
   // timeline：交叉引用
+  {
+    hits: [
+      ['Mentioned in 2 issues', '在 2 个议题中被提及'],
+      ['Mentioned in 1 pull request and 2 issues', '在 1 个拉取请求、2 个议题中被提及'],
+      ['Mentioned in 4 pull requests (3 merged), 2 issues and 3 commits', '在 4 个拉取请求（3 个已合并）、2 个议题、3 个提交中被提及']
+    ],
+    misses: ['Mentioned in important issues', 'Mentioned in 2 issues (1 merged)', 'Mentioned in 2 issues and unknown']
+  },
+  {
+    hits: [
+      ['5 mentions', '5 次提及'],
+      ['1 mention', '1 次提及'],
+      ['1,234+ mentions', '1,234+ 次提及']
+    ],
+    misses: ['many mentions']
+  },
+  {
+    hits: [
+      ['mkvlrn, alexr00, lramos15 and 2 others', 'mkvlrn, alexr00, lramos15 和其他 2 人'],
+      ['octocat and 1 other', 'octocat 和其他 1 人'],
+      ['dependabot[bot], Octocat and 12 others', 'dependabot[bot], Octocat 和其他 12 人']
+    ],
+    misses: ['Mona Lisa and 2 others', 'octocat and many others']
+  },
   { hits: [['mentioned this in 3 issues', '在 3 个议题中提及了此议题']], misses: ['mentioned this in an issue'] },
   {
     hits: [['mentioned this in 2 pull requests', '在 2 个拉取请求中提及了此议题']],
@@ -539,6 +565,10 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   { hits: [['Write tests checklist item', 'Write tests 清单项']], misses: ['Checklist item'] },
 
   // create：对话框标题
+  {
+    hits: [['Add an issue template to setube/fluffy-giggle', '为 setube/fluffy-giggle 添加议题模板']],
+    misses: ['Add an issue template to fluffy-giggle', 'Add an issue template to setube/fluffy-giggle extra']
+  },
   { hits: [['Create new sub-issue', '新建子议题']], misses: ['Create new sub-issues'] },
   {
     hits: [
@@ -1340,7 +1370,11 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   {
     hits: [['Actions for Fix login bug', 'Fix login bug 的操作']],
-    misses: ["Actions for octocat's comment, 7:05 AM on October 19", 'Actions for']
+    misses: [
+      "Actions for octocat's comment, 7:05 AM on October 19",
+      'Actions for comment by skube, 9:31 PM on December 3, 2015',
+      'Actions for'
+    ]
   },
   // 议题字段的日期选择器（与提交列表同一词典 commits/date-picker）
   {

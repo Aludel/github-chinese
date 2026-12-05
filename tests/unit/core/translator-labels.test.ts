@@ -646,6 +646,7 @@ describe('停用、换词典、切换语言、排除页面', () => {
       accelerateImages: false,
       failover: false,
       purifySearch: true,
+      searchDropdownOptimization: true,
       purifyBuiltin: true,
       autoLoad: false,
       autoLoadScopes: DEFAULT_AUTO_LOAD_SCOPES,

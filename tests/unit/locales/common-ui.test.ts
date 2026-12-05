@@ -190,6 +190,11 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   {
     hits: [
       ['Status: Open', '状态：打开'],
+      ['Status: Backlog', '状态：待办池'],
+      ['Status: Todo', '状态：待办'],
+      ['Status: In progress', '状态：正在进行'],
+      ['Status: In review', '状态：审查中'],
+      ['Status: Done', '状态：已完成'],
       ['Status: Not planned', '状态：未计划']
     ],
     misses: ['Status: Unknown']
@@ -543,6 +548,13 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   // 评论操作与对话框
   {
     hits: [
+      ['697 lines hidden', '已隐藏 697 行'],
+      ['1,234 lines hidden', '已隐藏 1,234 行']
+    ],
+    misses: ['697 lines hidden in a comment', 'lines hidden']
+  },
+  {
+    hits: [
       ['You’ve been unsubscribed from 1 thread.', '你已取消订阅 1 个线程。'],
       ["You've been unsubscribed from 1 thread.", '你已取消订阅 1 个线程。'],
       ['You’ve been unsubscribed from 25 threads.', '你已取消订阅 25 个线程。'],
@@ -553,9 +565,10 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   {
     hits: [
       ["Actions for octocat's comment, 7:05 AM on October 19", 'octocat 的评论操作，10月19日 7:05'],
+      ['Actions for comment by skube, 9:31 PM on December 3, 2015', 'skube 的评论操作，2015年12月3日 21:31'],
       ['Actions for octocat’s reply, 12:05 PM today', 'octocat 的回复操作，今天 12:05']
     ],
-    misses: ["Actions for octocat's comment"]
+    misses: ["Actions for octocat's comment", 'Actions for comment by skube', 'Actions for comment by skube, not a date']
   },
   {
     hits: [
@@ -719,6 +732,13 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   {
     hits: [
+      ['1 person reacted with thumbs up', '有 1 人做出了点赞反应'],
+      ['12 people reacted with thumbs up', '有 12 人做出了点赞反应']
+    ],
+    misses: ['Some people reacted with thumbs up']
+  },
+  {
+    hits: [
       ['You and 2 others reacted', '你和其他 2 人做出了反应'],
       ['You and 1 other reacted', '你和其他 1 人做出了反应'],
       ['You and 1,024 others reacted', '你和其他 1,024 人做出了反应']
@@ -794,12 +814,17 @@ const REGEXP_CASES: readonly RegExpCase[] = [
         'Opened this pull request (their first in setube/idle-wild-my-survival-saga)',
         '创建了此拉取请求（在 setube/idle-wild-my-survival-saga 中的第一个拉取请求）'
       ],
-      ['Opened this discussion (their first in @octo-org)', '发起了此讨论（在 @octo-org 中的第一个讨论）']
+      ['Opened this discussion (their first in @octo-org)', '发起了此讨论（在 @octo-org 中的第一个讨论）'],
+      ['Started this discussion (their first in lanedirt/OGameX)', '发起了此讨论（在 lanedirt/OGameX 中的第一个讨论）']
     ],
     misses: ['Opened this issue (their first)']
   },
   {
-    hits: [['Started 2 discussions in this repository in the past day', '过去一天内在此存储库发起了 2 个讨论']],
+    hits: [
+      ['Started 2 discussions in this repository in the past day', '过去一天内在此存储库发起了 2 个讨论'],
+      ['Started 1 discussion in this repository', '在此存储库发起了 1 个讨论'],
+      ['Started 1,234 discussions in this repository', '在此存储库发起了 1,234 个讨论']
+    ],
     misses: ['Started 2 discussions in this repository in the past hour']
   },
   {
@@ -811,6 +836,13 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['Answered 37 discussions']
   },
   { hits: [['Sponsor @octocat', '赞助 @octocat']], misses: ['Sponsor octocat'] },
+  {
+    hits: [
+      ['This pull request closes issue #40.', '此拉取请求将关闭议题 #40。'],
+      ['This pull request closes issue #4100.', '此拉取请求将关闭议题 #4100。']
+    ],
+    misses: ['This pull request closes issue #40', 'This pull request closes issue #example.']
+  },
   {
     hits: [
       ['View all commits by monalisa', '查看 monalisa 的所有提交'],
@@ -1663,5 +1695,47 @@ describe('删除组织后的横幅（DOM）', () => {
     expect(render(RAILS, using)).toBe(sentence)
     translator?.stop()
     expect(render(COMPACT, using)).toBe(fragment)
+  })
+})
+
+describe('用户状态表情选择器（DOM）', () => {
+  let translator: Translator | undefined
+
+  afterEach(() => {
+    translator?.stop()
+    translator = undefined
+    document.body.innerHTML = ''
+  })
+
+  it.each([
+    ['简体', zhCN, '微笑', '爱心', '红发男性', '父亲母亲和儿子的家庭', '英格兰国旗'],
+    ['繁体', zhTW, '微笑', '愛心', '紅髮男性', '父親母親和兒子的家庭', '英格蘭國旗']
+  ] as const)('%s：只翻译表情选择器中的别名', (_, bundle, smile, heart, redHairedMan, family, england) => {
+    document.body.innerHTML =
+      '<div role="dialog"><ul role="listbox">' +
+      '<li role="option" data-testid="user-status-emoji-option-smile"><span>smile</span></li>' +
+      '<li role="option" data-testid="user-status-emoji-option-grinning"><span>grinning</span></li>' +
+      '<li role="option" data-testid="user-status-emoji-option-heart"><span>heart</span></li>' +
+      '<li role="option" data-testid="user-status-emoji-option-red_haired_man"><span>red_haired_man</span></li>' +
+      '<li role="option" data-testid="user-status-emoji-option-family_man_woman_boy"><span>family_man_woman_boy</span></li>' +
+      '<li role="option" data-testid="user-status-emoji-option-england"><span>england</span></li>' +
+      '<li role="option" data-testid="user-status-emoji-option-custom"><span>custom</span></li>' +
+      '</ul></div><p id="outside">smile heart</p>'
+
+    translator = createTranslator({
+      matcher: createMatcher(bundle),
+      host: window,
+      resolvePages: () => ['common']
+    })
+    translator.start()
+
+    expect(document.querySelector('[data-testid="user-status-emoji-option-smile"]')?.textContent).toBe(smile)
+    expect(document.querySelector('[data-testid="user-status-emoji-option-grinning"]')?.textContent).toBe('咧嘴笑')
+    expect(document.querySelector('[data-testid="user-status-emoji-option-heart"]')?.textContent).toBe(heart)
+    expect(document.querySelector('[data-testid="user-status-emoji-option-red_haired_man"]')?.textContent).toBe(redHairedMan)
+    expect(document.querySelector('[data-testid="user-status-emoji-option-family_man_woman_boy"]')?.textContent).toBe(family)
+    expect(document.querySelector('[data-testid="user-status-emoji-option-england"]')?.textContent).toBe(england)
+    expect(document.querySelector('[data-testid="user-status-emoji-option-custom"]')?.textContent).toBe('custom')
+    expect(document.getElementById('outside')?.textContent).toBe('smile heart')
   })
 })

@@ -12,6 +12,7 @@ const RESERVED_TOP = new Set([
   'contact',
   'copilot',
   'customer-stories',
+  'customer-terms',
   'dashboard',
   'dashboard-feed',
   'developer',
@@ -35,6 +36,7 @@ const RESERVED_TOP = new Set([
   'login',
   'logout',
   'marketplace',
+  'platform',
   'mcp',
   'mobile',
   'models',
@@ -59,6 +61,7 @@ const RESERVED_TOP = new Set([
   'session',
   'sessions',
   'settings',
+  'services',
   'showcases',
   'signup',
   'site',
@@ -169,7 +172,11 @@ const TOP_SECTION: Readonly<Record<string, readonly PageKey[]>> = {
   codespaces: ['codespaces'],
   copilot: ['copilot'],
   'github-copilot': ['copilot'],
+  'git-guides': ['git-guides'],
   marketplace: ['marketplace'],
+  platform: ['marketing-pages'],
+  services: ['marketing-pages'],
+  mobile: ['marketing-pages'],
   apps: ['marketplace'],
   sponsors: ['sponsors'],
   sponsoring: ['sponsors'],
@@ -195,6 +202,7 @@ const TOP_SECTION: Readonly<Record<string, readonly PageKey[]>> = {
 
 /** 顶级保留路径的前两段 → 页面类型（优先于 TOP_SECTION） */
 const TOP_SUBSECTION: Readonly<Record<string, readonly PageKey[]>> = {
+  'apps/desktop': ['marketing-pages'],
   'account/organizations': ['new'],
   // /events 跳转到这里
   'resources/events': ['explore'],
@@ -399,6 +407,16 @@ export function detectPages(url: UrlLike): PageKey[] {
   }
   // 市场上架项的 Web 钩子页（/marketplace/<上架项>/hook）：在 marketplace 上叠加 marketplace-hook（最近请求，同 GitHub 应用设置）
   if (first === 'marketplace' && third === 'hook' && second !== 'actions') return ['common', 'marketplace', 'marketplace-hook']
+  // 动态安装标题只用于应用安装流程，不能套用于 /marketplace/new 中的自定义 Action 名。
+  if (
+    first === 'apps' &&
+    second &&
+    third === 'installations' &&
+    parts.length === 4 &&
+    (parts[3] === 'new' || parts[3] === 'select_target')
+  ) {
+    return ['common', 'marketplace', 'marketplace-install']
+  }
   if (isSitePath(first)) {
     return unique(['common', ...(own(TOP_SUBSECTION, `${first}/${second ?? ''}`) ?? own(TOP_SECTION, first) ?? [])])
   }

@@ -50,6 +50,7 @@
     { key: 'translateTitle', label: 'translateTitle', requires: 'translation' },
     { key: 'accelerate', label: 'accelerate' },
     { key: 'purifySearch', label: 'purifySearch' },
+    { key: 'searchDropdownOptimization', label: 'searchDropdownOptimization' },
     { key: 'autoLoad', label: 'autoLoad' },
     { key: 'imagePreview', label: 'imagePreview' },
     { key: 'downloadCount', label: 'downloadCount' },

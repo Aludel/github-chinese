@@ -600,7 +600,7 @@ export default {
     [/^Archived (.+)$/, (_, name) => joinName('已存档', name)],
     [/^(Collapse|Expand) (.+)$/, (_, action, name) => joinName(action === 'Collapse' ? '折叠' : '展开', name)],
     // 评论的操作按钮（Actions for octocat's comment, …）由通用词典处理
-    [/^Actions for (?!.*['’]s (?:comment|reply), )(.+)$/, (_, name) => joinName(name, '的操作')]
+    [/^Actions for (?!.*['’]s (?:comment|reply), |comment by [\w.-]+(?:\[bot\])?, )(.+)$/, (_, name) => joinName(name, '的操作')]
   ],
   attributeRules: [
     // 置顶议题卡片的标题链接：aria-label="View <议题标题>"（PinnedIssueCard：

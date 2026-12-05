@@ -1,5 +1,6 @@
 import type { PageDictionary } from '../../../core/types'
 import { joinCjk } from '../helpers'
+import { EMOJI_NAMES_ZH_TW as EMOJI_NAMES } from '../../emoji-names'
 
 /**
  * 评论编辑器：写入 / 预览标签页（繁体 Write 按留言框分页语境译「撰寫」）、Markdown 工具栏、输入框占位文字、评论按钮、
@@ -187,6 +188,8 @@ export default {
     'Filter emoji': '篩選表情符號'
   },
   contextual: [
+    // GitHub 使用者狀態的表情選擇器；只翻譯帶有專用 option 標記的名稱，不影響短代碼或其他文字。
+    ['[role="dialog"] [data-testid^="user-status-emoji-option-"]', EMOJI_NAMES],
     // 只翻译已保存回复选择器中的预置项；引擎同时核对标题和正文预览的完整原文。
     ['li[role="option"][class*="SavedReplies__"] [data-component="ActionList.Item.Label"]', { 'Duplicate issue': '重複議題' }],
     ['li[role="option"][class*="SavedReplies__"] [data-component="ActionList.Description"]', { 'Duplicate of #': '重複於 #' }]
@@ -227,6 +230,6 @@ export default {
     ],
 
     // 表情符号建议：smile emoji
-    [/^([a-z0-9_+-]+) emoji$/, '$1 表情符號']
+    [/^([a-z0-9_+-]+) emoji$/i, (_, name: string) => (EMOJI_NAMES[name.toLowerCase()] ? joinCjk(name, '表情符號') : undefined)]
   ]
 } satisfies PageDictionary

@@ -9,9 +9,16 @@ import search from './common/search'
 import securityPages from './common/security-pages'
 import enterpriseIndustries from './common/enterprise-industries'
 import customerTrustPages from './common/customer-trust-pages'
+import customerTerms from './common/customer-terms'
+import customerTermsGeneral from './common/customer-terms-general'
+import customerTermsEnterprise from './common/customer-terms-enterprise'
+import customerTermsAi from './common/customer-terms-ai'
 import companyPages from './common/company-pages'
+import communityPages from './common/community-pages'
 import resourcesPages from './common/resources-pages'
 import resourcesArticles from './common/resources-articles'
+import devopsToolsComparison from './common/devops-tools-comparison'
+import useCaseSolutions from './common/use-case-solutions'
 import securityPricingFollowup from './common/security-pricing-followup'
 import marketingQuotesFollowup from './common/marketing-quotes-followup'
 import securitySalesFollowup from './common/security-sales-followup'
@@ -36,9 +43,16 @@ export default mergeDictionaries(
   securityPages,
   enterpriseIndustries,
   customerTrustPages,
+  customerTerms,
+  customerTermsGeneral,
+  customerTermsEnterprise,
+  customerTermsAi,
   companyPages,
+  communityPages,
   resourcesPages,
   resourcesArticles,
+  devopsToolsComparison,
+  useCaseSolutions,
   securityPricingFollowup,
   marketingQuotesFollowup,
   securitySalesFollowup,
