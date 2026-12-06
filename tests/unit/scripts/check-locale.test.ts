@@ -242,6 +242,12 @@ describe('check-locale 回溯检查', { timeout: CHECK_TIMEOUT_MS * 2 }, () => {
 })
 
 describe('check-locale 标点', { timeout: CHECK_TIMEOUT_MS * 2 }, () => {
+  it('原文末尾的问叹号允许翻译为中文问号与叹号', () => {
+    const { status, output } = checkSource(staticSource({ 'What‽': '怎么回事？！' }))
+
+    expect(status, output).toBe(0)
+  })
+
   it('原文含破折号：译文可用破折号', () => {
     const { status, output } = checkSource(staticSource({ 'Sample — text': '示例——文本' }))
 

@@ -644,32 +644,40 @@ export function createTranslator(options: TranslatorOptions): Translator {
     timePositions.invalidate()
   }
 
-  /** auto-check 的默认消息通过事件 detail.setValidity() 设置，不会进入可遍历的文本节点。 */
+  /** 原生校验消息不是 DOM 文本；仅记录本实例写入的默认消息，以便重译和停用还原。 */
+  const autoCheckValidity = new Map<HTMLInputElement, { source: string; translated: string }>()
+  let autoCheckValiditySession = 0
+
+  function translateAutoCheckValidity(input: HTMLInputElement): void {
+    const previous = autoCheckValidity.get(input)
+    const current = input.validationMessage
+    if (!previous && !AUTO_CHECK_VALIDITY_MESSAGES.has(current)) return
+    const source = previous && current === previous.translated ? previous.source : current
+    const allowed = input.isConnected && input.closest('auto-check') !== null && !isSkippedElement(input)
+    const translated =
+      allowed && input.validity.customError && AUTO_CHECK_VALIDITY_MESSAGES.has(source) ? matcher.translateRaw(source, pages) : undefined
+    const desired = translated ?? source
+    if (desired !== current) input.setCustomValidity(desired)
+    if (translated !== undefined && translated !== source) autoCheckValidity.set(input, { source, translated })
+    else autoCheckValidity.delete(input)
+  }
+
+  /** 重判已译出的少量输入框，释放断开或移入忽略区域的节点；新输入框随正常遍历处理。 */
+  function refreshAutoCheckValidity(): void {
+    for (const input of autoCheckValidity.keys()) translateAutoCheckValidity(input)
+  }
+
+  /**
+   * GitHub 使用 Event 子类，其自定义 detail/message/setValidity 在扩展隔离世界不可见。
+   * dispatchEvent 返回后它会同步设置原生消息；微任务只读取可跨世界访问的 validationMessage。
+   */
   function onAutoCheckValidity(event: Event): void {
-    const detail = (event as CustomEvent<{ message?: unknown; setValidity?: (message: string) => unknown }>).detail
-    if (!detail) return
-
-    const source = typeof detail.message === 'string' ? detail.message : undefined
-    const translatedSource = source && AUTO_CHECK_VALIDITY_MESSAGES.has(source) ? matcher.translateRaw(source, pages) : undefined
     const input = event.target instanceof HTMLInputElement ? event.target : null
-
-    // 优先包装 GitHub 提供的 setter；若跨世界事件详情不可写，则在事件监听完成后直接更新原生校验状态。
-    if (input && source && translatedSource !== undefined) {
-      void Promise.resolve().then(() => {
-        if (input.isConnected && input.validationMessage === source) input.setCustomValidity(translatedSource)
-      })
-    }
-
-    if (typeof detail.setValidity !== 'function') return
-    const setValidity = detail.setValidity
-    try {
-      detail.setValidity = function (this: unknown, message: string): unknown {
-        const translated = AUTO_CHECK_VALIDITY_MESSAGES.has(message) ? matcher.translateRaw(message, pages) : undefined
-        return Reflect.apply(setValidity, this, [translated ?? message])
-      }
-    } catch {
-      // 冻结或跨执行环境的 detail 对象不能改写时，由上面的输入框兜底处理。
-    }
+    if (!active || !input || !input.closest('auto-check')) return
+    const session = autoCheckValiditySession
+    void Promise.resolve().then(() => {
+      if (active && session === autoCheckValiditySession) translateAutoCheckValidity(input)
+    })
   }
 
   /** 元素自身或祖先中最近的跳过区域；组合选择器出错时退回只按标签判断 */
@@ -3031,6 +3039,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       for (let i = 0; i < found.length; i += 2) translateAttribute(element, found[i]!, found[i + 1]!)
     }
     if (localName === 'input') {
+      translateAutoCheckValidity(element as HTMLInputElement)
       if (isButtonInput(element)) translateAttribute(element, 'value', element.getAttribute('value'))
       else if (tracksInputValue(element)) syncInputValue(element)
     }
@@ -3214,6 +3223,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     walk(root, mode)
     for (const figure of [...copilotCodeBlocks.keys()]) translateCopilotCodeBlock(figure)
     refreshAuditDetails([root])
+    refreshAutoCheckValidity()
     refreshDiscussionAdminIdentities([root])
     refreshActionsAnnotationLabels([])
     refreshDiffReactionLabels([])
@@ -3372,6 +3382,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     for (const element of reshaped) translateCopilotCodeBlocks(element)
     for (const figure of [...copilotCodeBlocks.keys()]) translateCopilotCodeBlock(figure)
     refreshAuditDetails([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshAutoCheckValidity()
     refreshDependabotCheckSummaries([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     refreshDiscussionAdminIdentities([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     refreshSubIssueActionTooltips([...roots, ...changed.keys(), ...reshaped, ...rewritten])
@@ -4413,6 +4424,11 @@ export function createTranslator(options: TranslatorOptions): Translator {
       doc.removeEventListener(TIME_UPDATED_EVENT, restoreUpgradedTimeFallback, true)
       doc.removeEventListener('auto-check-start', onAutoCheckValidity, true)
       doc.removeEventListener('auto-check-error', onAutoCheckValidity, true)
+      autoCheckValiditySession++
+      for (const [input, { source, translated }] of autoCheckValidity) {
+        if (input.validationMessage === translated) input.setCustomValidity(source)
+      }
+      autoCheckValidity.clear()
       bilingual.detach()
       restoreTrackedTimeFallbacks(true)
       timeFallbackRefs.clear()

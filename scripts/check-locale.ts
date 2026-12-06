@@ -157,10 +157,10 @@ const CJK_LATIN_RE = /[一-鿿][A-Za-z]|[A-Za-z][一-鿿]/
 /** 中文后接半角标点，其后是空白、结尾或槽位（行内句译文中的槽位换成了 SLOT） */
 const CJK_HALF_PUNCT_RE = new RegExp(`[一-鿿][,;:?!](?:\\s|$|${SLOT})`)
 /** 原文中的标点（撇号、引号、括号、破折号也算） */
-const SOURCE_PUNCT_RE = /[.,;:!?…"'“”‘’()—]/
+const SOURCE_PUNCT_RE = /[.,;:!?‽…"'“”‘’()—]/
 /** 译文中的标点 */
 const TARGET_PUNCT_RE = /[，。、；：？！“”‘’（）《》【】「」…—,.;:?!()"]/
-const SOURCE_END_RE = /[.;:!?…]$/
+const SOURCE_END_RE = /[.;:!?‽…]$/
 const TARGET_END_RE = /[。；：？！….;:!?]$/
 /** 正则以标点结尾（\.$、[.!?]$、:$、…$ 等）；只用于警告，宽松判断 */
 const PATTERN_END_PUNCT_RE = /(?:\\[.?!]|[.;:!?…\]])\)?[?*+]?\$$/

@@ -71,6 +71,7 @@ const base = {
     'Great repository names are short and memorable. Need inspiration? How about': '好的存储库名称简短易记。需要灵感？不妨试试',
     'Checking availability…': '正在检查可用性…',
     'Checking availability...': '正在检查可用性...',
+    "Couldn't check availability": '无法检查可用性',
     'Your new repository will be created as': '你的新存储库将创建为',
     'New repository name must not be blank': '新存储库名称不能为空',
     'New repository name must not be blank.': '新存储库名称不能为空。',
@@ -89,6 +90,7 @@ const base = {
     'You choose who can see and commit to this repository.': '你可以选择谁能查看此存储库并向其提交。',
     'Enterprise members can see this repository. You choose who can commit.': '企业成员可以查看此存储库。你可以选择谁能提交。',
     'You may not create private repositories by organization policy.': '根据组织策略，你不能创建专用存储库。',
+    'Members of that org can not create public repositories.': '该组织的成员不能创建公共存储库。',
     'Start with a template': '从模板开始',
     'Templates pre-configure your repository with files.': '模板会用文件预先配置你的存储库。',
     'Repository template': '存储库模板',
@@ -186,6 +188,7 @@ const base = {
     // 导入存储库（/new/import）
     'Import your project to GitHub': '将你的项目导入到 GitHub',
     'URL must not be blank': 'URL 不能为空',
+    'URL must be valid': 'URL 必须有效',
     'Import all the files, including revision history, from another version control system.':
       '从其他版本控制系统导入所有文件，包括修订历史记录。',
     'Import all the files, including the revision history, from another version control system.':
