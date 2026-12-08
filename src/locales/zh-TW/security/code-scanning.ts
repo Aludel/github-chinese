@@ -533,6 +533,19 @@ export default {
   ],
   // 被元素拆开的整句（结构见 code-scanning-shared、code-scanning-development-section 组件源码）
   inline: [
+    // CodeQL 的檔案路徑與檢查命令可能分別位於程式碼或連結節點中，保留這些節點。
+    [
+      'A parse error occurred while processing {}, and as a result this file could not be analyzed. Check the syntax of the file using the {} command and correct any invalid syntax.',
+      '處理 {} 時發生剖析錯誤，因此無法分析此檔案。請使用 {} 命令檢查檔案語法並更正無效語法。'
+    ],
+    [
+      'A parse error occurred while processing {}, and as a result this file could not be analyzed. Check the syntax of the file using the python -m py_compile command and correct any invalid syntax.',
+      '處理 {} 時發生剖析錯誤，因此無法分析此檔案。請使用 python -m py_compile 命令檢查檔案語法並更正無效語法。'
+    ],
+    [
+      /^A parse error occurred while processing (.+), and as a result this file could not be analyzed\. Check the syntax of the file using the \{\} command and correct any invalid syntax\.$/,
+      '處理 $1 時發生剖析錯誤，因此無法分析此檔案。請使用 {} 命令檢查檔案語法並更正無效語法。'
+    ],
     [
       "'{}' can be anywhere in the URL, and arbitrary hosts may come before or after it.",
       '「{}」可能出現在 URL 中的任意位置，其前後可能包含任意主機名稱。'

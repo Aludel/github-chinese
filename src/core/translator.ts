@@ -1878,6 +1878,9 @@ export function createTranslator(options: TranslatorOptions): Translator {
   const searchResultHeadings = new Map<Element, Text>()
   const markdownUiLabels = new Map<Element, Text>()
   const rulesetRefFilters = new Map<Element, Text>()
+  const advisoryAuthorLabels = new Map<Element, Text>()
+  const advisoryAuthorSelector =
+    '.discussion-sidebar-item span.js-hovercard-left[data-hovercard-type="user"] > span.ml-1 > span.Label[data-view-component]'
   const rulesetRefFilterSelector = '.ref-selector-button-text-container > [class*="RefSelectorText__"]'
   const dashboardReleaseReadMoreLabels = new Map<Element, Text>()
   const markdownClampSelector =
@@ -2066,6 +2069,35 @@ export function createTranslator(options: TranslatorOptions): Translator {
         !!link.closest('.markdown-body') &&
         ((releaseCard && isDashboardReleaseReadMoreLink(link)) || (mergedPullRequestCard && isDashboardMergedPullRequestReadMoreLink(link)))
       syncNativeLabel(dashboardReleaseReadMoreLabels, link, valid ? dashboardReleaseReadMoreNode(link) : null)
+    }
+  }
+
+  /** 公告协作者的作者徽章位于用户悬停容器中，只翻译固定角色，账号名仍受保护。 */
+  function refreshAdvisoryAuthorLabels(elements: Iterable<Element>): void {
+    const candidates = new Set(advisoryAuthorLabels.keys())
+    const activeHere =
+      pages.includes('security') && /^\/[^/]+\/[^/]+\/security\/advisories\/(?:new|GHSA-[\w-]+)\/?$/.test(host.location.pathname)
+    const hardSkip = '.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR
+    if (activeHere) {
+      for (const scope of nativeLabelScopes(elements, hardSkip)) {
+        if (safeMatches(scope, advisoryAuthorSelector)) candidates.add(scope)
+        for (const badge of scope.querySelectorAll('span.Label[data-view-component]')) {
+          if (safeMatches(badge, advisoryAuthorSelector)) candidates.add(badge)
+        }
+      }
+    }
+    for (const badge of candidates) {
+      const node = badge.firstChild
+      const valid =
+        activeHere &&
+        badge.isConnected &&
+        safeMatches(badge, advisoryAuthorSelector) &&
+        !badge.closest(hardSkip) &&
+        node === badge.lastChild &&
+        isTextNode(node)
+      syncNativeLabel(advisoryAuthorLabels, badge, valid && isTextNode(node) ? node : null, source =>
+        normalizeText(source) === 'Author' ? translate(source) : undefined
+      )
     }
   }
 
@@ -3239,6 +3271,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     refreshIssueKeywordTooltips([])
     refreshSearchResultHeadings([root])
     refreshRulesetRefFilters([root])
+    refreshAdvisoryAuthorLabels([root])
     refreshDashboardReleaseReadMore([root])
     refreshMarkdownUiLabels([])
     endRound()
@@ -3403,6 +3436,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
     refreshIssueKeywordTooltips([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     refreshSearchResultHeadings([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     refreshRulesetRefFilters([...roots, ...changed.keys(), ...reshaped, ...rewritten])
+    refreshAdvisoryAuthorLabels([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     refreshDashboardReleaseReadMore([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     refreshMarkdownUiLabels([...roots, ...changed.keys(), ...reshaped, ...rewritten])
     endRound()
@@ -4467,6 +4501,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       for (const node of diffReactionLabels.values()) records.restoreText(node)
       for (const node of searchResultHeadings.values()) records.restoreText(node)
       for (const node of rulesetRefFilters.values()) records.restoreText(node)
+      for (const node of advisoryAuthorLabels.values()) records.restoreText(node)
       for (const node of markdownUiLabels.values()) records.restoreText(node)
       for (const button of diffReactionButtons.values()) records.restoreAttributes(button, ['aria-label'])
       for (const state of copilotCodeBlocks.values()) {
@@ -4498,6 +4533,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       diffReactionButtons.clear()
       searchResultHeadings.clear()
       rulesetRefFilters.clear()
+      advisoryAuthorLabels.clear()
       dashboardReleaseReadMoreLabels.clear()
       markdownUiLabels.clear()
       copilotCodeBlocks.clear()
@@ -4561,7 +4597,8 @@ export function createTranslator(options: TranslatorOptions): Translator {
         searchResultHeadings,
         dashboardReleaseReadMoreLabels,
         markdownUiLabels,
-        rulesetRefFilters
+        rulesetRefFilters,
+        advisoryAuthorLabels
       ]) {
         for (const node of labels.values()) if (records.ownText(node)) navigationWrites.add(node)
       }
@@ -4589,6 +4626,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
       refreshIssueKeywordTooltips([])
       refreshSearchResultHeadings([])
       refreshRulesetRefFilters([])
+      refreshAdvisoryAuthorLabels([])
       refreshDashboardReleaseReadMore([])
       refreshMarkdownUiLabels([])
       for (const control of [...packageCopyControls]) translatePackageCopyControl(control)

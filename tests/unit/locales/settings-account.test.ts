@@ -56,6 +56,19 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   {
     hits: [
       [
+        "Username can't be blank, is too long (maximum is 39 characters), and may only contain alphanumeric characters or single hyphens, and cannot begin or end with a hyphen",
+        '用户名不能为空，长度不能超过 39 个字符，且只能包含字母数字字符或单个连字符，不能以连字符开头或结尾'
+      ],
+      [
+        'Username can’t be blank, is too long (maximum is 40 characters), and may only contain alphanumeric characters or single hyphens, and cannot begin or end with a hyphen.',
+        '用户名不能为空，长度不能超过 40 个字符，且只能包含字母数字字符或单个连字符，不能以连字符开头或结尾。'
+      ]
+    ],
+    misses: ["Username can't be blank, is too long (maximum is unknown characters)"]
+  },
+  {
+    hits: [
+      [
         'Username octocat is not available. Please choose another. To submit a trademark claim, please see our',
         '用户名 octocat 不可用。请另选一个。如需提交商标申诉，请参阅我们的'
       ]
@@ -74,7 +87,7 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   },
   {
     hits: [['Username octocat is not available.', '用户名 octocat 不可用。']],
-    misses: ['Username is not available.']
+    misses: ['Username octocat is not available']
   },
   {
     hits: [

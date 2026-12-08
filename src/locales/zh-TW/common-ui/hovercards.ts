@@ -32,6 +32,7 @@ const PERIODS: Readonly<Record<string, string>> = {
 export default {
   static: {
     'Press escape to close this hovercard': '按 Esc 鍵關閉此懸浮資訊卡',
+    'Joined GitHub this month': '本月加入 GitHub',
     'Hovercard is unavailable': '懸浮資訊卡無法使用',
     // 悬停卡片的无障碍名称（按卡片类型）
     Hovercard: '懸浮資訊卡',
