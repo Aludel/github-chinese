@@ -429,6 +429,7 @@ export default {
     ],
     [/^(More )?actions for workflow run (\d+)$/, (_, more: string, number: string) => `工作流运行 ${number} 的${more ? '更多' : ''}操作`],
     [/^View pull request #(\d+)$/, '查看拉取请求 #$1'],
+    [/^View #(\d+)$/, '查看 #$1'],
     [/^#(\d+) \(comment\)$/, '#$1（评论）'],
     // 运行数量
     [/^([\d,]+\+?) workflow runs?( results?)?$/, (_, count: string, results: string) => `${count} 个工作流运行${results ? '结果' : ''}`],

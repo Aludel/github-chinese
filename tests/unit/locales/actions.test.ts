@@ -37,6 +37,7 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     hits: [
       ['on: dynamic', '针对：动态工作流'],
       ['on: pull_request', '针对：拉取请求'],
+      ['on: pull_request_target', '针对：拉取请求目标'],
       ['on: push', '针对：推送']
     ],
     misses: ['on: custom_event', 'on:']
@@ -527,6 +528,13 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['More actions for workflow run']
   },
   { hits: [['View pull request #16026', '查看拉取请求 #16026']], misses: ['View pull request'] },
+  {
+    hits: [
+      ['View #62', '查看 #62'],
+      ['View #1234', '查看 #1234']
+    ],
+    misses: ['View #', 'View #branch']
+  },
   { hits: [['#16026 (comment)', '#16026（评论）']], misses: ['16026 (comment)'] },
   {
     hits: [

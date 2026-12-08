@@ -2069,10 +2069,12 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
   }
 
-  /** 规则列表的 All 过滤器复用分支名容器，只处理这个固定选项，具体分支名仍受保护。 */
+  /** 规则列表和活动页的固定筛选项复用分支名容器，具体分支名仍受保护。 */
   function refreshRulesetRefFilters(elements: Iterable<Element>): void {
     const candidates = new Set(rulesetRefFilters.keys())
-    const activeHere = pages.includes('repo-settings') && /^\/[^/]+\/[^/]+\/settings\/rules\/?$/.test(host.location.pathname)
+    const rulesetPage = pages.includes('repo-settings') && /^\/[^/]+\/[^/]+\/settings\/rules\/?$/.test(host.location.pathname)
+    const activityPage = pages.includes('commits') && /^\/[^/]+\/[^/]+\/activity\/?$/.test(host.location.pathname)
+    const activeHere = rulesetPage || activityPage
     const hardSkip = '.markdown-body, .comment-body, ' + HARD_SKIP_SELECTOR
     if (activeHere) {
       for (const scope of nativeLabelScopes(elements, hardSkip)) {
@@ -2082,6 +2084,11 @@ export function createTranslator(options: TranslatorOptions): Translator {
     }
     for (const filter of candidates) {
       const node = filter.firstChild
+      const button = filter.closest('button[data-telemetry-action="code_view.ref_selector.open"]')
+      const activityFilter =
+        activityPage &&
+        button !== null &&
+        records.attributeSource(button, 'aria-label', button.getAttribute('aria-label')) === 'Filter by branch: All branches'
       const valid =
         activeHere &&
         filter.isConnected &&
@@ -2089,11 +2096,12 @@ export function createTranslator(options: TranslatorOptions): Translator {
         !filter.closest(hardSkip) &&
         node === filter.lastChild &&
         isTextNode(node)
-      syncNativeLabel(rulesetRefFilters, filter, valid && isTextNode(node) ? node : null, source =>
-        normalizeText(source) === 'All'
-          ? matcher.contextual(source, pages).find(([selector]) => selector === rulesetRefFilterSelector)?.[1]
-          : undefined
-      )
+      syncNativeLabel(rulesetRefFilters, filter, valid && isTextNode(node) ? node : null, source => {
+        if (rulesetPage && normalizeText(source) === 'All')
+          return matcher.contextual(source, pages).find(([selector]) => selector === rulesetRefFilterSelector)?.[1]
+        if (activityFilter && normalizeText(source) === 'All branches') return translate(source)
+        return undefined
+      })
     }
   }
 

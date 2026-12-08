@@ -686,7 +686,7 @@ const REGEXP_CASES: readonly RegExpCase[] = [
     misses: ['Cost calculated based on usage.']
   },
   {
-    hits: [['Cost calculated based on additional 4 token units', '费用按 4 个额外令牌单位计算']],
+    hits: [['Cost calculated based on additional 4 token units', '费用按 4 个额外额度单位计算']],
     misses: ['Cost calculated based on additional token units']
   },
   {
@@ -1338,7 +1338,7 @@ describe('settings-account 静态词条', () => {
     // 功能名 playground 按官方文档译“操场”
     [
       'The playground and free API usage are rate limited by requests per minute, requests per day, tokens per request, and concurrent requests.',
-      '操场和免费 API 的使用受每分钟请求数、每天请求数、每个请求的令牌数和并发请求数限制。'
+      '操场和免费 API 的使用受每分钟请求数、每天请求数、每个请求的额度数和并发请求数限制。'
     ],
     // 原文没有的括号、逗号不加，用定语代替
     [

@@ -440,6 +440,7 @@ export default {
     ],
     [/^(More )?actions for workflow run (\d+)$/, (_, more: string, number: string) => `工作流程執行 ${number} 的${more ? '更多' : ''}動作`],
     [/^View pull request #(\d+)$/, '查看拉取請求 #$1'],
+    [/^View #(\d+)$/, '查看 #$1'],
     [/^#(\d+) \(comment\)$/, '#$1（留言）'],
     // 运行数量
     [/^([\d,]+\+?) workflow runs?( results?)?$/, (_, count: string, results: string) => runCount(count, results)],
