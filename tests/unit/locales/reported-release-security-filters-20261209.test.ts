@@ -176,6 +176,8 @@ describe.each([
         '<span id="exclude">Exclude runner_type</span><span id="has-labels">Has runner labels</span>' +
         '<span id="exclude-labels">Exclude runner_labels</span><span id="exclude-group">Exclude</span>' +
         '<span id="exclude-dynamic">Exclude runner_type: invalid</span>' +
+        '<span id="exclude-workflow">Exclude workflow</span><span id="exclude-status">Exclude is</span>' +
+        '<span id="exclude-branch">Exclude branch</span><span id="exclude-key">Exclude key</span>' +
         '<li role="option" data-component="ActionList.Item" data-telemetry-action="shared.filter.select_suggestion" aria-label="Has Runner type, Runner type">' +
         '<span data-component="ActionList.Item.Label"><span id="actual-has">Has runner type</span></span></li>' +
         '<li role="option" data-component="ActionList.Item" data-telemetry-action="shared.filter.select_suggestion" aria-label="Exclude runner_type">' +
@@ -198,6 +200,10 @@ describe.each([
     expect($('#exclude-labels').textContent).toBe(locale.index === 1 ? '排除运行器标签' : '排除執行器標籤')
     expect($('#exclude-group').textContent).toBe('排除')
     expect($('#exclude-dynamic').textContent).toBe(locale.index === 1 ? '排除 runner_type: invalid' : '排除 runner_type: invalid')
+    expect($('#exclude-workflow').textContent).toBe(locale.index === 1 ? '排除工作流' : '排除工作流程')
+    expect($('#exclude-status').textContent).toBe(locale.index === 1 ? '排除状态' : '排除狀態')
+    expect($('#exclude-branch').textContent).toBe('排除分支')
+    expect($('#exclude-key').textContent).toBe(locale.index === 1 ? '排除键' : '排除鍵')
     expect($('#actual-has').textContent).toBe(locale.index === 1 ? '有运行器类型' : '有執行器類型')
     expect($('#actual-exclude').textContent).toBe(locale.index === 1 ? '排除运行器类型' : '排除執行器類型')
     expect($('#actual-has-labels').textContent).toBe(locale.index === 1 ? '有运行器标签' : '有執行器標籤')

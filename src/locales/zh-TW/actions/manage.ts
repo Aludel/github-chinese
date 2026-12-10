@@ -236,7 +236,6 @@ export default {
 
   regexp: [
     [/^Invalid value for (.+)$/, '無效值 $1'],
-    [/^Exclude (.+)$/, '排除 $1'],
     // 缓存
     [/^([\d,]+) caches?$/, '$1 個快取'],
     [/^([\d,]+) cache results?$/, '$1 項快取結果'],

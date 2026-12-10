@@ -363,6 +363,13 @@ const REGEXP_CASES: readonly RegExpCase[] = [
   // ---------- manage ----------
   {
     hits: [
+      ['Invalid value for runner_type: invalid', '无效值 runner_type: invalid'],
+      ['Invalid value for job_name: example', '无效值 job_name: example']
+    ],
+    misses: ['Invalid value for: runner_type']
+  },
+  {
+    hits: [
       ['12 caches', '12 个缓存'],
       ['1 cache', '1 个缓存'],
       ['1,024 caches', '1,024 个缓存']
@@ -632,7 +639,15 @@ const REGEXP_CASES: readonly RegExpCase[] = [
       ['Exclude branch', '排除分支'],
       ['Exclude key', '排除键']
     ],
-    misses: ['Exclude label']
+    misses: ['Excluded workflow']
+  },
+  {
+    hits: [
+      ['Exclude label', '排除 label'],
+      ['Exclude runner_type: invalid', '排除 runner_type: invalid'],
+      ['Exclude runner_labels: ubuntu-latest', '排除 runner_labels: ubuntu-latest']
+    ],
+    misses: ['Excluded runner_type']
   },
   {
     hits: [
