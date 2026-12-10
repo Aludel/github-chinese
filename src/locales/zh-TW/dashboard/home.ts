@@ -36,6 +36,10 @@ const SECTIONS: Readonly<Record<string, string>> = {
  */
 export default {
   static: {
+    'Dependabot self-hosted runners will require Docker 23+': 'Dependabot 自架執行器將要求使用 Docker 23 以上版本',
+    'Dependabot alerts now pause on inactive repositories': 'Dependabot 警示現在會在不活躍的儲存庫中暫停',
+    'Manage custom pattern dry runs via REST API': '透過 REST API 管理自訂模式的試執行',
+    'Secret scanning for GitHub Actions workflow logs is generally available': 'GitHub Actions 工作流程記錄的機密掃描現已正式推出',
     'CodeQL 2.27.5/6 improves precision and updates bundled JDK': 'CodeQL 2.27.5/6 提高精確度並更新隨附的 JDK',
     'GitHub Copilot server-to-server authentication is now generally available': 'GitHub Copilot 伺服器對伺服器驗證現已正式推出',
     'Pull request Overview updates for comments and reviews': '拉取請求概觀頁的留言與審查更新',
@@ -53,6 +57,7 @@ export default {
     'Repository code coverage view is now in public preview': '儲存庫程式碼涵蓋率檢視現已開放公開預覽',
     'Billing contact email verification is now available': '帳單聯絡電子郵件驗證現已推出',
     'New GitHub Apps and OAuth apps require expiring user tokens': '新的 GitHub 應用程式和 OAuth 應用程式必須使用會到期的使用者權杖',
+    'Severity filters for GitHub Copilot code review': 'GitHub Copilot 程式碼審查的嚴重性篩選器',
     // 仪表板上下文切换
     'Switch dashboard context': '切換儀表板帳號',
     // 新版首页侧栏：上下文区域的读屏名称（切换菜单、常用存储库图标的读屏名称见 scoped）
